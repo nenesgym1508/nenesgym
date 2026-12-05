@@ -38,8 +38,9 @@ export async function createMuscleGroupAction(
     .insert({ gym_id: GYM_ID, key, label: etiqueta, position: 100 })
 
   if (error) {
-    // 42P01: la tabla no existe todavía (falta aplicar la migración 045).
-    if (error.code === "42P01") return { error: "Todavía no se pueden agregar grupos: falta activar esta función." }
+    // La tabla no existe todavía (falta aplicar la migración 045). Por la API de
+    // Supabase (PostgREST) llega como PGRST205, no como el 42P01 de Postgres.
+    if (error.code === "42P01" || error.code === "PGRST205") return { error: "Todavía no se pueden agregar grupos: falta activar esta función." }
     // 23505: lo creó alguien más hace un instante. Vale el que ya está.
     if (error.code !== "23505") return { error: "No se pudo agregar el grupo. Intenta otra vez." }
   }
