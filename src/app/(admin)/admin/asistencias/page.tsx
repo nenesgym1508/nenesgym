@@ -9,6 +9,8 @@ import { Card } from "@/components/ui/card"
 import dynamicImport from "next/dynamic"
 const ManualCheckInModal = dynamicImport(() => import("@/components/admin/manual-checkin-modal").then(m => m.ManualCheckInModal))
 import { formatDatetime } from "@/lib/dates"
+import { AbrirTorniqueteButton } from "@/components/admin/abrir-torniquete-button"
+import { getTodayTurnstileEvents, describirEventoTorniquete } from "@/services/turnstile.service"
 import { GYM_ID } from "@/constants/plans"
 import { ROUTES } from "@/constants/routes"
 
@@ -20,10 +22,11 @@ export default async function AdminAsistenciasPage() {
 
   if (session.profile?.role !== "admin") redirect(ROUTES.CLIENTE_DASHBOARD)
 
-  const [attendance, clients, gym] = await Promise.all([
+  const [attendance, clients, gym, eventos] = await Promise.all([
     getTodayAttendance(GYM_ID),
     getAllClients(),
     getGymSettings(),
+    getTodayTurnstileEvents(GYM_ID),
   ])
 
   const clientOptions = clients.map((c) => {
@@ -58,7 +61,27 @@ export default async function AdminAsistenciasPage() {
         {/* Acciones */}
         <div className="flex flex-wrap gap-2">
           <ManualCheckInModal clients={clientOptions} />
+          <AbrirTorniqueteButton />
         </div>
+
+        {eventos.length > 0 && (
+          <div>
+            <h3 className="mb-2 text-xs font-semibold uppercase tracking-widest text-zinc-500">Torniquete hoy</h3>
+            <Card className="p-0 overflow-hidden bg-zinc-950/40 border-white/5">
+              {eventos.map((e, i) => (
+                <div key={e.id} className={`flex items-center justify-between gap-3 px-4 py-2.5 ${i < eventos.length - 1 ? "border-b border-white/5" : ""}`}>
+                  <div className="min-w-0">
+                    <p className="text-sm text-zinc-200 truncate">{e.nombre}</p>
+                    <p className="text-xs text-zinc-500">{formatDatetime(e.created_at)}</p>
+                  </div>
+                  <span className={`shrink-0 text-xs font-semibold ${e.opened ? "text-green-400" : "text-red-400"}`}>
+                    {describirEventoTorniquete(e.result)}
+                  </span>
+                </div>
+              ))}
+            </Card>
+          </div>
+        )}
 
         {attendance.length === 0 ? (
           <Card className="text-center py-12 bg-zinc-950/40 border-white/5">

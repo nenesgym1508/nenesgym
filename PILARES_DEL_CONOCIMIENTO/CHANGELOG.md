@@ -4,6 +4,39 @@
 
 ---
 
+## 📌 Sesión 29 — 2026-12-12 (Torniquete de la entrada con QR)
+
+### 🎯 Qué se pidió
+
+*"Conectar la plataforma con el torniquete: si tengo un plan activo me deja entrar, si no, no; y que marque la asistencia automáticamente."*
+
+### 🔌 Hardware (ya instalado en el gimnasio)
+
+- Torniquete **AccessPRO AP1000HD**. La placa abre con un contacto seco en **Auto SW2 / Gnd** (entrada; SW1 abría al revés).
+- **Shelly 1 Mini Gen3**: bornes **O** e **I** → SW2 y Gnd de la placa; **L/N** a un tomacorriente. En la app Shelly: Wi-Fi 2.4 GHz, Bluetooth y punto de acceso desactivados, **apagado automático 1 s**, encendido automático APAGADO, firmware 2.0.3.
+- El tiempo que el torniquete queda abierto lo fijan los **DIP de la placa** (vienen en 5 s), no el Shelly.
+- Salida: van a trabar a mano el solenoide de salida (salida libre).
+
+### 🧱 Qué se hizo
+
+- **Migración 046** (`046_torniquete.sql`): `check_in_client(p_client_id, p_source)` con la lógica de 043 para un socio dado (solo `service_role`); `process_client_check_in()` pasa a ser envoltorio de esa función. Tabla `turnstile_events` (bitácora: abrió o no y por qué; el admin la lee).
+- **QR del socio** (`components/asistencia/qr-entrada-card.tsx`, en `/cliente/asistencia`): firmado con HMAC (`lib/torniquete/qr-token.ts`), vence a los 45 s y se renueva cada 20 s.
+- **Tablet de la entrada** (`/torniquete`): sin sesión de usuario; se autoriza una vez con `TORNIQUETE_KIOSK_CODE` (cookie httpOnly de un año). Lee con la cámara frontal (BarcodeDetector o jsQR), pita, pantalla verde/roja, Wake Lock.
+- **`POST /api/torniquete/ingreso`**: valida firma y vencimiento, registra la asistencia (`source = 'qr'`) y abre por la nube de Shelly (`lib/torniquete/shelly.ts`, API v2 con respaldo a la clásica, `toggle_after: 1`).
+  - Re-ingreso en el mismo turno: abre sin gastar ingreso si pasaron ≥ 10 min desde la última apertura (anti "pásame el celular").
+  - La misma lectura repetida en < 15 s no vuelve a abrir.
+- **Admin `/admin/asistencias`**: botón «Abrir torniquete» y lista «Torniquete hoy».
+- Variables nuevas en `.env.example`: `TORNIQUETE_QR_SECRET`, `TORNIQUETE_KIOSK_CODE`, `SHELLY_CLOUD_SERVER`, `SHELLY_AUTH_KEY`, `SHELLY_DEVICE_ID`.
+
+### ⏭️ Pendiente
+
+1. **Aplicar la migración 046** en Supabase (y la 045 si sigue sin aplicar).
+2. Poner las 5 variables en Vercel y volver a desplegar.
+3. En la tablet: abrir `/torniquete` en Chrome, activar con el código, permitir cámara.
+4. Opcional: subir el tiempo de apertura con los DIP (tabla en la pág. 15 del manual).
+
+---
+
 ## 📌 Sesión 28 — 2026-10-05 (Imagen completa, «Añadir a la lista» y tachar lo hecho)
 
 ### 🎯 Qué se pidió

@@ -1135,6 +1135,51 @@ export type Database = {
         }
         Relationships: []
       }
+      turnstile_events: {
+        Row: {
+          client_id: string | null
+          created_at: string
+          gym_id: string
+          id: string
+          opened: boolean
+          result: string
+          source: string
+        }
+        Insert: {
+          client_id?: string | null
+          created_at?: string
+          gym_id: string
+          id?: string
+          opened?: boolean
+          result: string
+          source: string
+        }
+        Update: {
+          client_id?: string | null
+          created_at?: string
+          gym_id?: string
+          id?: string
+          opened?: boolean
+          result?: string
+          source?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "turnstile_events_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "turnstile_events_gym_id_fkey"
+            columns: ["gym_id"]
+            isOneToOne: false
+            referencedRelation: "gyms"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       payments: {
         Row: {
           ai_entidad: string | null
@@ -1911,6 +1956,10 @@ export type Database = {
         Returns: Database["public"]["Enums"]["membership_status"]
       }
       process_check_in: { Args: { p_gym_token: string }; Returns: Json }
+      check_in_client: {
+        Args: { p_client_id: string; p_source: string }
+        Returns: Json
+      }
       process_client_check_in: { Args: never; Returns: Json }
       reject_payment: {
         Args: { p_note?: string; p_payment_id: string }
