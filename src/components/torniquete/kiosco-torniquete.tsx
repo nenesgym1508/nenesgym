@@ -44,8 +44,6 @@ export function KioscoTorniquete() {
   const [svg, setSvg] = useState<string | null>(null)
   const [sinConexion, setSinConexion] = useState(false)
   const [modoManual, setModoManual] = useState(false)
-  const [webSvg, setWebSvg] = useState<string | null>(null)
-  const [webHost, setWebHost] = useState("nenesgym.com")
   const [hora, setHora] = useState("")
   const [resultado, setResultado] = useState<{ ok: boolean; titulo: string; mensaje: string } | null>(null)
   const [pinAbierto, setPinAbierto] = useState(false)
@@ -192,17 +190,6 @@ export function KioscoTorniquete() {
     }
   }, [cargarQr, revisarEventos])
 
-  // QR fijo de la página web (el mismo dominio donde está abierta la tablet).
-  useEffect(() => {
-    const origen = window.location.origin
-    QRCode.toString(origen, { type: "svg", errorCorrectionLevel: "M", margin: 2 })
-      .then((s) => {
-        setWebSvg(s)
-        setWebHost(window.location.host.replace(/^www\./, ""))
-      })
-      .catch(() => {})
-  }, [])
-
   // Pantalla siempre encendida.
   useEffect(() => {
     let lock: { release: () => Promise<void> } | null = null
@@ -252,23 +239,23 @@ export function KioscoTorniquete() {
         </div>
       </header>
 
-      <div className="flex-1 min-h-0 flex flex-col landscape:flex-row gap-5 p-5">
+      <div className="flex-1 min-h-0 flex p-5">
         {/* Entrada: QR + PIN */}
         <section className="flex-1 min-h-0 flex flex-col items-center justify-center gap-4 rounded-3xl border-2 border-red-600/60 bg-zinc-900/60 px-6 py-5 shadow-[0_0_40px_rgba(220,38,38,0.15)]">
           <div className="text-center">
             <p className="font-bebas text-5xl md:text-6xl tracking-wide uppercase leading-none">Escanea para entrar</p>
             <p className="mt-1 text-base md:text-lg text-zinc-400">
-              App Nenes Gym → <b className="text-zinc-200">Entrada</b> → <b className="text-zinc-200">Escanear</b>
+              Usa la cámara de tu celular o la app Nenes Gym → <b className="text-zinc-200">Entrada</b>
             </p>
           </div>
           {modoManual ? (
-            <div className="w-full max-w-[min(78vw,46vh)] landscape:max-w-[min(40vw,52vh)] aspect-square rounded-3xl border-2 border-dashed border-zinc-700 flex items-center justify-center p-8 text-center">
+            <div className="w-full max-w-[min(80vw,52vh)] landscape:max-w-[min(50vw,56vh)] aspect-square rounded-3xl border-2 border-dashed border-zinc-700 flex items-center justify-center p-8 text-center">
               <p className="text-xl text-zinc-400">
                 El ingreso con QR está desactivado. Actívalo en el panel del admin → Ingresos → Modo de ingreso.
               </p>
             </div>
           ) : (
-            <div className="w-full max-w-[min(78vw,46vh)] landscape:max-w-[min(40vw,52vh)] aspect-square rounded-3xl bg-white p-4 shadow-2xl">
+            <div className="w-full max-w-[min(80vw,52vh)] landscape:max-w-[min(50vw,56vh)] aspect-square rounded-3xl bg-white p-4 shadow-2xl">
               {svg ? (
                 <div className="size-full [&>svg]:size-full" dangerouslySetInnerHTML={{ __html: svg }} />
               ) : (
@@ -293,25 +280,6 @@ export function KioscoTorniquete() {
           )}
         </section>
 
-        {/* Web: para quien aún no tiene la app o quiere ver planes */}
-        <aside className="shrink-0 landscape:w-[30%] flex landscape:flex-col items-center justify-center gap-5 rounded-3xl border border-white/10 bg-zinc-900/40 px-6 py-5 text-left landscape:text-center">
-          <div className="shrink-0 w-32 landscape:w-full landscape:max-w-[min(22vw,30vh)] aspect-square rounded-2xl bg-white p-2.5">
-            {webSvg ? (
-              <div className="size-full [&>svg]:size-full" dangerouslySetInnerHTML={{ __html: webSvg }} />
-            ) : (
-              <div className="size-full animate-pulse rounded-xl bg-zinc-200" />
-            )}
-          </div>
-          <div className="min-w-0">
-            <p className="font-bebas text-3xl md:text-4xl tracking-wide uppercase leading-none">¿Aún no eres miembro?</p>
-            <p className="mt-2 text-base md:text-lg text-zinc-300">
-              Escanea para ver los planes, registrarte y pagar desde tu celular.
-            </p>
-            <p className="mt-3 inline-block rounded-xl bg-red-600/15 border border-red-600/40 px-4 py-2 font-bold text-xl md:text-2xl text-red-400 tracking-wide">
-              {webHost}
-            </p>
-          </div>
-        </aside>
       </div>
 
       {pinAbierto && (
