@@ -38,7 +38,7 @@ export async function POST(request: Request) {
     .eq("result", "BAD_PIN")
     .gte("created_at", desde)
   if ((count ?? 0) >= MAX_FALLIDOS) {
-    return responder({ ok: false, codigo: "PIN_LOCKED", titulo: "Demasiados intentos", mensaje: "Espera un minuto e intenta de nuevo, o pide ayuda en recepción." })
+    return responder({ ok: false, codigo: "PIN_LOCKED", titulo: "Demasiados intentos", mensaje: "Espera un minuto e intenta de nuevo, o habla con el encargado." })
   }
 
   let pin = ""
@@ -63,7 +63,7 @@ export async function POST(request: Request) {
       ok: false,
       codigo: "BAD_PIN",
       titulo: "PIN incorrecto",
-      mensaje: "Revisa tu PIN en el Inicio de la app o pide ayuda en recepción.",
+      mensaje: "Puedes verlo en la app Nenes Gym de tu celular o hablar con el encargado.",
       eventoId: ev?.id,
     })
   }

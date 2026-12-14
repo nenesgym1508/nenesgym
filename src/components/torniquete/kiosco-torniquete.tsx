@@ -22,21 +22,21 @@ const RECHAZOS: Record<string, string> = {
   NO_MEMBERSHIP: "No tienes un plan activo. Activa uno desde la app en tu celular o habla con el encargado.",
   CANCELLED: "Tu plan fue cancelado. Activa uno desde la app en tu celular o habla con el encargado.",
   REENTRY_TOO_SOON: "Ya entraste hace un momento",
-  DEVICE_ERROR: "El torniquete no respondió. Avisa en recepción",
-  NOT_A_MEMBER: "No estás registrado como socio",
+  DEVICE_ERROR: "El torniquete no respondió. Habla con el encargado",
+  NOT_A_MEMBER: "No estás registrado como miembro del gimnasio",
   BAD_PIN: "PIN incorrecto",
 }
 
 function textoEvento(e: Evento) {
   if (e.opened) {
-    if (!e.nombre) return { ok: true, titulo: "¡Adelante!", mensaje: "Abierto desde recepción" }
+    if (!e.nombre) return { ok: true, titulo: "¡Adelante!", mensaje: "Abierto por el encargado" }
     if (e.result === "REENTRY") return { ok: true, titulo: `¡Hola de nuevo, ${e.nombre}!`, mensaje: "Puedes pasar" }
     return { ok: true, titulo: `¡Bienvenido, ${e.nombre}!`, mensaje: "Puedes pasar 💪" }
   }
   return {
     ok: false,
     titulo: e.nombre ? `${e.nombre}, no puedes entrar` : "No se pudo abrir",
-    mensaje: RECHAZOS[e.result] ?? "Acércate a recepción",
+    mensaje: RECHAZOS[e.result] ?? "Habla con el encargado",
   }
 }
 
@@ -49,6 +49,7 @@ export function KioscoTorniquete() {
   const [hora, setHora] = useState("")
   const [resultado, setResultado] = useState<{ ok: boolean; titulo: string; mensaje: string } | null>(null)
   const [pinAbierto, setPinAbierto] = useState(false)
+  const [olvidoPin, setOlvidoPin] = useState(false)
   const [pin, setPin] = useState("")
   const [enviandoPin, setEnviandoPin] = useState(false)
   const pinTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
@@ -281,6 +282,7 @@ export function KioscoTorniquete() {
                 e.stopPropagation()
                 activarSonidoYPantalla()
                 setPin("")
+                setOlvidoPin(false)
                 setPinAbierto(true)
                 tocarTeclado()
               }}
@@ -301,7 +303,7 @@ export function KioscoTorniquete() {
             )}
           </div>
           <div className="min-w-0">
-            <p className="font-bebas text-3xl md:text-4xl tracking-wide uppercase leading-none">¿Aún no eres socio?</p>
+            <p className="font-bebas text-3xl md:text-4xl tracking-wide uppercase leading-none">¿Aún no eres miembro?</p>
             <p className="mt-2 text-base md:text-lg text-zinc-300">
               Escanea para ver los planes, registrarte y pagar desde tu celular.
             </p>
@@ -351,7 +353,21 @@ export function KioscoTorniquete() {
               </button>
             </div>
           )}
-          <p className="text-zinc-500 text-center">Tu PIN aparece arriba en el Inicio de la app. Si no lo sabes, pide ayuda en recepción.</p>
+          {olvidoPin ? (
+            <div className="max-w-lg rounded-2xl border border-red-600/40 bg-red-600/10 px-6 py-4 text-center">
+              <p className="text-xl font-bold">Tu PIN está en la app Nenes Gym</p>
+              <p className="mt-1 text-lg text-zinc-300">
+                Ábrela en tu celular: aparece arriba en el Inicio. Si no tienes el celular, habla con el encargado.
+              </p>
+            </div>
+          ) : (
+            <button
+              onClick={() => { tocarTeclado(); setOlvidoPin(true) }}
+              className="text-lg font-semibold text-red-400 underline underline-offset-4"
+            >
+              ¿Olvidaste tu PIN?
+            </button>
+          )}
         </div>
       )}
 

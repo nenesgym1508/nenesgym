@@ -8,8 +8,8 @@ import { cambiarModoIngresoAction } from "@/actions/torniquete.actions"
 type Modo = "manual" | "qr"
 
 const OPCIONES: { modo: Modo; titulo: string; detalle: string; Icon: typeof Hand }[] = [
-  { modo: "manual", titulo: "Manual", detalle: "El socio registra su ingreso con el botón de la app", Icon: Hand },
-  { modo: "qr", titulo: "QR (torniquete)", detalle: "El socio escanea el código de la tablet y se abre el torniquete", Icon: QrCode },
+  { modo: "manual", titulo: "Manual", detalle: "El miembro registra su ingreso con el botón de la app", Icon: Hand },
+  { modo: "qr", titulo: "QR (torniquete)", detalle: "El miembro escanea el código de la tablet y se abre el torniquete", Icon: QrCode },
 ]
 
 /** Interruptor del admin: cómo entran los socios. */
@@ -35,7 +35,7 @@ export function ModoIngresoSwitch({ modoInicial }: { modoInicial: Modo }) {
 
   return (
     <div className="space-y-2">
-      <h3 className="text-xs font-semibold uppercase tracking-widest text-zinc-500">Modo de ingreso de los socios</h3>
+      <h3 className="text-xs font-semibold uppercase tracking-widest text-zinc-500">Modo de ingreso de los miembros</h3>
       <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label="Modo de ingreso">
         {OPCIONES.map(({ modo: m, titulo, detalle, Icon }) => {
           const activo = modo === m

@@ -39,7 +39,7 @@ const TEXTOS: Record<string, string> = {
   CANCELLED: "Plan cancelado",
   REENTRY_TOO_SOON: "Re-ingreso muy pronto",
   DEVICE_ERROR: "Torniquete sin respuesta",
-  NOT_A_MEMBER: "No es socio",
+  NOT_A_MEMBER: "No es miembro",
 }
 
 export function describirEventoTorniquete(result: string) {

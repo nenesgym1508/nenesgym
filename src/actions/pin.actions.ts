@@ -23,7 +23,7 @@ export async function cambiarPinAction(pinNuevo: string): Promise<{ ok: true; pi
   if (!user) return { error: "Inicia sesión de nuevo." }
 
   const { data: cliente } = await supabase.from("clients").select("id, gym_id").eq("profile_id", user.id).maybeSingle()
-  if (!cliente) return { error: "Tu cuenta no está vinculada a un socio." }
+  if (!cliente) return { error: "Tu cuenta no está vinculada a un miembro del gimnasio." }
 
   const admin = createAdminClient()
   const haceUnaHora = new Date(Date.now() - 3600_000).toISOString()
@@ -34,7 +34,7 @@ export async function cambiarPinAction(pinNuevo: string): Promise<{ ok: true; pi
     .eq("ok", false)
     .gte("created_at", haceUnaHora)
   if ((count ?? 0) >= MAX_FALLIDOS_HORA) {
-    return { error: "Hiciste muchos intentos. Espera una hora o pide ayuda en recepción." }
+    return { error: "Hiciste muchos intentos. Espera una hora o habla con el encargado." }
   }
 
   const { error } = await admin.from("clients").update({ entry_pin: pin }).eq("id", cliente.id)

@@ -57,7 +57,7 @@ export async function POST(request: Request) {
     .eq("profile_id", user.id)
     .maybeSingle()
   if (!cliente) {
-    return responder({ ok: false, codigo: "NOT_A_MEMBER", titulo: "Sin cuenta de socio", mensaje: "Tu usuario no está vinculado a un socio. Pregunta en recepción." })
+    return responder({ ok: false, codigo: "NOT_A_MEMBER", titulo: "Sin cuenta de miembro", mensaje: "Tu usuario no está vinculado a un miembro del gimnasio. Habla con el encargado." })
   }
 
   return responder(await procesarIngreso(cliente.id))

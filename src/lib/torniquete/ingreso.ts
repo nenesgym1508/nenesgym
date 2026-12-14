@@ -33,7 +33,7 @@ const SIN_PLAN: Record<string, string> = {
 const QUE_HACER = "Activa uno desde la app en tu celular o habla con el encargado."
 
 export function primerNombre(nombre: string | null | undefined) {
-  return (nombre ?? "").trim().split(/\s+/)[0] || "Socio"
+  return (nombre ?? "").trim().split(/\s+/)[0] || "Miembro"
 }
 
 /**
@@ -55,7 +55,7 @@ export async function procesarIngreso(clientId: string, fuente: "qr" | "pin" = "
     return { ok: false, codigo: "SERVER", titulo: "Error", mensaje: "No se pudo verificar tu plan. Intenta de nuevo." }
   }
   if (!cliente) {
-    return { ok: false, codigo: "NOT_A_MEMBER", titulo: "No encontrado", mensaje: "Tu cuenta no está vinculada a un socio del gimnasio." }
+    return { ok: false, codigo: "NOT_A_MEMBER", titulo: "No encontrado", mensaje: "Tu cuenta no está vinculada a un miembro del gimnasio." }
   }
 
   const perfil = cliente.profile as { full_name?: string | null } | null
@@ -114,7 +114,7 @@ export async function procesarIngreso(clientId: string, fuente: "qr" | "pin" = "
         ok: false,
         codigo: "REENTRY_TOO_SOON",
         titulo: "Ya entraste hace un momento",
-        mensaje: `Podrás volver a entrar en ${faltan} min. Si necesitas ayuda, avisa en recepción.`,
+        mensaje: `Podrás volver a entrar en ${faltan} min. Si necesitas ayuda, habla con el encargado.`,
         nombre,
       }
     }
@@ -130,7 +130,7 @@ export async function procesarIngreso(clientId: string, fuente: "qr" | "pin" = "
       titulo: `${nombre}, no puedes entrar`,
       mensaje: rpc.code && SIN_PLAN[rpc.code]
         ? `${SIN_PLAN[rpc.code]} ${QUE_HACER}`
-        : (rpc.message ?? "Acércate a recepción."),
+        : (rpc.message ?? "Habla con el encargado."),
       nombre,
     }
   }
@@ -144,7 +144,7 @@ export async function procesarIngreso(clientId: string, fuente: "qr" | "pin" = "
       ok: false,
       codigo: "DEVICE_ERROR",
       titulo: "El torniquete no respondió",
-      mensaje: rpc.ok ? "Tu ingreso quedó registrado. Pide en recepción que te abran." : "Pide en recepción que te abran.",
+      mensaje: rpc.ok ? "Tu ingreso quedó registrado. Pide al encargado que te abra." : "Pide al encargado que te abra.",
       nombre,
     }
   }
