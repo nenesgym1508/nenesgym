@@ -34,8 +34,8 @@ export function torniqueteConfig() {
  * La tablet pide uno nuevo cada QR_REFRESH_SECONDS, así que siempre queda
  * margen para que el socio lo escanee y el celular lo mande.
  */
-export const QR_TTL_SECONDS = 90
-export const QR_REFRESH_SECONDS = 10
+export const QR_TTL_SECONDS = 180
+export const QR_REFRESH_SECONDS = 60
 
 /**
  * Re-ingreso en el mismo turno (salió al carro y vuelve): se abre sin gastar

@@ -31,7 +31,7 @@
 ### 🔄 Cambio de flujo (mismo día): el QR lo muestra la tablet
 
 El dueño prefiere que **la tablet muestre el QR y el socio lo escanee** con su celular:
-- `/torniquete` muestra un QR firmado (`NGK1…`, vence a los 30 s, se renueva cada 10 s y tras cada uso) con la URL `/cliente/entrar?t=…`.
+- `/torniquete` muestra un QR firmado (`NGK1…`, vence a los 3 min, se renueva cada 60 s y tras cada uso) con la URL `/cliente/entrar?t=…`.
 - El socio escanea desde **Entrada → Escanear para entrar** (lector en la app, `components/torniquete/escanear-entrada.tsx`) o con la cámara normal (abre esa URL). `POST /api/torniquete/ingreso` usa **la sesión del socio**; el QR solo prueba que está frente al torniquete. Lógica en `lib/torniquete/ingreso.ts`.
 - La tablet consulta `GET /api/torniquete/eventos` cada 1,5 s y muestra «¡Bienvenido, Juan!» o el motivo del rechazo.
 - Botón «Escanear para entrar» en el Inicio y en Entrada del socio. Se retiró el QR del socio (`qr-entrada-card`).

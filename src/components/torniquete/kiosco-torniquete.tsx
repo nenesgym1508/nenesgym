@@ -10,7 +10,7 @@ import { CheckCircle2, XCircle, Maximize, WifiOff, KeyRound, Delete, X, Loader2 
  * abre el torniquete. La tablet consulta qué pasó y lo muestra en grande.
  */
 
-const QR_CADA_MS = 10_000
+const QR_CADA_MS = 60_000
 const EVENTOS_CADA_MS = 1_500
 const RESULTADO_MS = 4_000
 
