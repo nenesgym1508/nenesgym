@@ -11,16 +11,19 @@ interface GymSettingsFormProps {
   initialName: string
   initialGraceDays: number
   initialHorario?: string | null
+  initialShellyIp?: string | null
 }
 
 export function GymSettingsForm({
   initialName,
   initialGraceDays,
   initialHorario,
+  initialShellyIp,
 }: GymSettingsFormProps) {
   const [name, setName] = useState(initialName)
   const [graceDays, setGraceDays] = useState(String(initialGraceDays))
   const [horario, setHorario] = useState(initialHorario ?? "")
+  const [shellyIp, setShellyIp] = useState(initialShellyIp ?? "")
   const [loading, setLoading] = useState(false)
   const [msg, setMsg] = useState<{ type: "ok" | "err"; text: string } | null>(null)
 
@@ -32,6 +35,7 @@ export function GymSettingsForm({
       name: name.trim(),
       graceDays: Number(graceDays),
       horario,
+      shellyLocalIp: shellyIp,
     })
     setLoading(false)
     if (result?.error) setMsg({ type: "err", text: result.error })
@@ -83,6 +87,18 @@ export function GymSettingsForm({
               Una línea por franja. Se muestra en la tablet de la entrada.
             </p>
           </div>
+
+          <Input
+            id="shelly_ip"
+            value={shellyIp}
+            onChange={(e) => setShellyIp(e.target.value)}
+            label="IP fija del torniquete (opcional)"
+            placeholder="Automática"
+            inputMode="decimal"
+          />
+          <p className="text-xs text-zinc-600">
+            Para abrir sin internet. Si la dejas vacía, la tablet usa la que informa el Shelly.
+          </p>
 
           {msg && (
             <p

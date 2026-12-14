@@ -995,6 +995,7 @@ export type Database = {
           daviplata_titular: string | null
           grace_days: number
           horario: string | null
+          shelly_local_ip: string | null
           id: string
           logo_url: string | null
           name: string
@@ -1013,6 +1014,7 @@ export type Database = {
           daviplata_titular?: string | null
           grace_days?: number
           horario?: string | null
+          shelly_local_ip?: string | null
           id?: string
           logo_url?: string | null
           name: string
@@ -1031,6 +1033,7 @@ export type Database = {
           daviplata_titular?: string | null
           grace_days?: number
           horario?: string | null
+          shelly_local_ip?: string | null
           id?: string
           logo_url?: string | null
           name?: string
@@ -1156,8 +1159,11 @@ export type Database = {
           created_at: string
           gym_id: string
           id: string
+          offline: boolean
+          offline_id: string | null
           opened: boolean
           result: string
+          sync_result: string | null
           source: string
         }
         Insert: {
@@ -1165,18 +1171,24 @@ export type Database = {
           created_at?: string
           gym_id: string
           id?: string
+          offline?: boolean
+          offline_id?: string | null
           opened?: boolean
           result: string
           source: string
+          sync_result?: string | null
         }
         Update: {
           client_id?: string | null
           created_at?: string
           gym_id?: string
           id?: string
+          offline?: boolean
+          offline_id?: string | null
           opened?: boolean
           result?: string
           source?: string
+          sync_result?: string | null
         }
         Relationships: [
           {
@@ -1973,6 +1985,10 @@ export type Database = {
       process_check_in: { Args: { p_gym_token: string }; Returns: Json }
       check_in_client: {
         Args: { p_client_id: string; p_source: string }
+        Returns: Json
+      }
+      check_in_client_at: {
+        Args: { p_at: string; p_client_id: string; p_source: string }
         Returns: Json
       }
       process_client_check_in: { Args: never; Returns: Json }

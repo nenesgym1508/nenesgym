@@ -1,4 +1,5 @@
 "use server"
+import { esIpLocal } from "@/lib/torniquete/shelly"
 
 import { revalidatePath, updateTag } from "next/cache"
 import { createAdminClient } from "@/lib/supabase/admin"
@@ -40,6 +41,7 @@ export async function updateGymSettingsAction(input: {
   daviplataNumber?: string
   davaplataTitular?: string
   horario?: string
+  shellyLocalIp?: string
 }) {
   const ctx = await requireAdmin()
   if ("error" in ctx) return { error: ctx.error }
@@ -61,6 +63,11 @@ export async function updateGymSettingsAction(input: {
     const horario = input.horario.replace(/\r/g, "").trim()
     if (horario.length > 300) return { error: "El horario es muy largo (máximo 300 caracteres)." }
     updatePayload.horario = horario || null
+  }
+  if (input.shellyLocalIp !== undefined) {
+    const ip = input.shellyLocalIp.trim()
+    if (ip && !esIpLocal(ip)) return { error: "La IP del Shelly no es válida (ej.: 192.168.1.50)." }
+    updatePayload.shelly_local_ip = ip || null
   }
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any

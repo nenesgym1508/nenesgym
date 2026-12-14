@@ -2,7 +2,16 @@
 
 import { useCallback, useEffect, useRef, useState } from "react"
 import QRCode from "qrcode"
-import { CheckCircle2, XCircle, Maximize, WifiOff, KeyRound, Delete, X, Loader2, Clock, CreditCard, Repeat } from "lucide-react"
+import { CheckCircle2, XCircle, Maximize, WifiOff, KeyRound, Delete, X, Loader2, Clock, CreditCard, Repeat, DoorOpen } from "lucide-react"
+import {
+  actualizarCopia,
+  encargadoAbrePorRedLocal,
+  esCodigoEncargado,
+  ingresoLocalConPin,
+  leerCopia,
+  leerPendientes,
+  sincronizar,
+} from "./modo-local"
 
 /**
  * Pantalla de la tablet de la entrada: muestra un QR que cambia cada pocos
@@ -13,6 +22,10 @@ import { CheckCircle2, XCircle, Maximize, WifiOff, KeyRound, Delete, X, Loader2,
 const QR_CADA_MS = 60_000
 const EVENTOS_CADA_MS = 1_500
 const RESULTADO_MS = 4_000
+/** Copia de los miembros para el modo sin internet. */
+const COPIA_CADA_MS = 5 * 60_000
+/** Sin internet: cada cuánto se revisa si volvió. */
+const REINTENTO_MS = 15_000
 
 type Evento = { id: string; result: string; opened: boolean; created_at: string; nombre: string | null }
 
@@ -47,6 +60,10 @@ export function KioscoTorniquete() {
   const [hora, setHora] = useState("")
   const [resultado, setResultado] = useState<{ ok: boolean; titulo: string; mensaje: string } | null>(null)
   const [pinAbierto, setPinAbierto] = useState(false)
+  /** El teclado sirve para el PIN del miembro o el código del encargado. */
+  const [teclado, setTeclado] = useState<"pin" | "encargado">("pin")
+  const [pendientes, setPendientes] = useState(0)
+  const sinConexionRef = useRef(false)
   const [olvidoPin, setOlvidoPin] = useState(false)
   const [horario, setHorario] = useState<string[]>([])
   const [pin, setPin] = useState("")
@@ -93,8 +110,17 @@ export function KioscoTorniquete() {
       setHorario(h?.trim() ? h.split("\n").map((l) => l.trim()).filter(Boolean) : [])
       setSvg(await QRCode.toString(url, { type: "svg", errorCorrectionLevel: "M", margin: 2 }))
       setSinConexion(false)
+      // Volvió el internet: se manda lo que pasó mientras tanto.
+      if (sinConexionRef.current) {
+        sinConexionRef.current = false
+        setPendientes(await sincronizar())
+      }
     } catch {
+      sinConexionRef.current = true
       setSinConexion(true)
+      // Sin internet el horario sale de la última copia.
+      const h = leerCopia()?.horario
+      if (h?.trim()) setHorario(h.split("\n").map((l) => l.trim()).filter(Boolean))
     }
   }, [])
 
@@ -119,7 +145,10 @@ export function KioscoTorniquete() {
   const enviarPin = useCallback(async (valor: string) => {
     setEnviandoPin(true)
     let r: { ok: boolean; titulo: string; mensaje: string; eventoId?: string }
-    try {
+    if (sinConexionRef.current) {
+      r = await ingresoLocalConPin(valor)
+      setPendientes(leerPendientes().length)
+    } else try {
       const res = await fetch("/api/torniquete/pin", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -133,7 +162,11 @@ export function KioscoTorniquete() {
       }
       r = await res.json()
     } catch {
-      r = { ok: false, titulo: "Sin conexión", mensaje: "Revisa el Wi-Fi de la tablet." }
+      // Se cayó el internet en este momento: decide la copia de la tablet.
+      sinConexionRef.current = true
+      setSinConexion(true)
+      r = await ingresoLocalConPin(valor)
+      setPendientes(leerPendientes().length)
     }
     if (r.eventoId) vistosRef.current.add(r.eventoId)
     setEnviandoPin(false)
@@ -143,12 +176,57 @@ export function KioscoTorniquete() {
     mostrar({ ok: r.ok, titulo: r.titulo, mensaje: r.mensaje })
   }, [mostrar])
 
+  /**
+   * El encargado abre con el código de la tablet. Primero por la red del local
+   * (así se prueba que funcionará sin internet); si no, por la nube.
+   */
+  const abrirEncargado = useCallback(async (codigo: string) => {
+    setEnviandoPin(true)
+    let r: { ok: boolean; titulo: string; mensaje: string }
+    const valido = await esCodigoEncargado(codigo)
+    if (valido === false) {
+      r = { ok: false, titulo: "Código incorrecto", mensaje: "Es el código de activación de la tablet." }
+    } else if (valido && (await encargadoAbrePorRedLocal())) {
+      r = { ok: true, titulo: "¡Adelante!", mensaje: "Abierto por el encargado (red local)" }
+      setPendientes(leerPendientes().length)
+      if (!sinConexionRef.current) void sincronizar().then(setPendientes)
+    } else if (sinConexionRef.current) {
+      r = { ok: false, titulo: "El torniquete no respondió", mensaje: "No se encontró el Shelly en la red del local." }
+    } else {
+      try {
+        const res = await fetch("/api/torniquete/encargado", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ codigo }),
+          cache: "no-store",
+          signal: AbortSignal.timeout(15_000),
+        })
+        const j = (await res.json()) as { ok: boolean; error?: string; eventoId?: string }
+        if (j.eventoId) vistosRef.current.add(j.eventoId)
+        r = j.ok
+          ? { ok: true, titulo: "¡Adelante!", mensaje: "Abierto por el encargado (internet)" }
+          : j.error === "BAD_CODE"
+            ? { ok: false, titulo: "Código incorrecto", mensaje: "Es el código de activación de la tablet." }
+            : j.error === "LOCKED"
+              ? { ok: false, titulo: "Demasiados intentos", mensaje: "Espera un minuto." }
+              : { ok: false, titulo: "El torniquete no respondió", mensaje: "Revisa que el Shelly tenga luz y Wi-Fi." }
+      } catch {
+        r = { ok: false, titulo: "Sin conexión", mensaje: "No se pudo abrir ni por la red local ni por internet." }
+      }
+    }
+    setEnviandoPin(false)
+    setPin("")
+    setPinAbierto(false)
+    if (pinTimerRef.current) clearTimeout(pinTimerRef.current)
+    mostrar(r)
+  }, [mostrar])
+
   function teclear(d: string) {
     tocarTeclado()
     if (enviandoPin) return
     const nuevo = (pin + d).slice(0, 6)
     setPin(nuevo)
-    if (nuevo.length === 6) void enviarPin(nuevo)
+    if (nuevo.length === 6) void (teclado === "encargado" ? abrirEncargado(nuevo) : enviarPin(nuevo))
   }
 
   const revisarEventos = useCallback(async () => {
@@ -192,6 +270,33 @@ export function KioscoTorniquete() {
     }
   }, [cargarQr, revisarEventos])
 
+  // Modo sin internet: copia de miembros, reintentos y entradas pendientes.
+  useEffect(() => {
+    const iniciar = setTimeout(async () => {
+      setPendientes(leerPendientes().length)
+      if (await actualizarCopia()) setPendientes(await sincronizar())
+    }, 0)
+    const copia = setInterval(() => {
+      if (!sinConexionRef.current) void actualizarCopia()
+    }, COPIA_CADA_MS)
+    const reintento = setInterval(() => {
+      if (sinConexionRef.current) void cargarQr()
+    }, REINTENTO_MS)
+
+    // La pantalla queda guardada en la tablet para abrir sin internet.
+    if ("serviceWorker" in navigator) {
+      navigator.serviceWorker
+        .register("/torniquete-sw.js", { scope: "/torniquete" })
+        .then((reg) => reg.active?.postMessage("actualizar"))
+        .catch(() => {})
+    }
+    return () => {
+      clearTimeout(iniciar)
+      clearInterval(copia)
+      clearInterval(reintento)
+    }
+  }, [cargarQr])
+
   // Pantalla siempre encendida.
   useEffect(() => {
     let lock: { release: () => Promise<void> } | null = null
@@ -233,7 +338,29 @@ export function KioscoTorniquete() {
           <p className="font-bebas text-3xl tracking-wide">NENE&apos;S GYM</p>
         </div>
         <div className="flex items-center gap-4">
-          {sinConexion && <WifiOff className="size-6 text-red-500" aria-label="Sin conexión" />}
+          {sinConexion && (
+            <span className="flex items-center gap-2 rounded-full bg-amber-500/15 px-3 py-1 text-sm font-semibold text-amber-300">
+              <WifiOff className="size-4" /> Sin internet · modo local
+            </span>
+          )}
+          {pendientes > 0 && (
+            <span className="text-sm text-zinc-500" title="Entradas por enviar">{pendientes} por enviar</span>
+          )}
+          <button
+            onClick={(e) => {
+              e.stopPropagation()
+              activarSonidoYPantalla()
+              setPin("")
+              setOlvidoPin(false)
+              setTeclado("encargado")
+              setPinAbierto(true)
+              tocarTeclado()
+            }}
+            aria-label="Abrir (encargado)"
+            className="flex items-center gap-2 rounded-full bg-white/10 px-3 py-2 text-sm text-zinc-300"
+          >
+            <DoorOpen className="size-5" /> Encargado
+          </button>
           <p className="text-2xl tabular-nums text-zinc-300">{hora}</p>
           <button aria-label="Pantalla completa" className="p-2 rounded-full bg-white/10">
             <Maximize className="size-5" />
@@ -246,11 +373,17 @@ export function KioscoTorniquete() {
         <section className="flex-1 min-h-0 overflow-y-auto flex flex-col landscape:flex-row items-center justify-center gap-5 landscape:gap-12 rounded-3xl border-2 border-red-600/60 bg-zinc-900/60 px-6 py-6 landscape:px-12 shadow-[0_0_40px_rgba(220,38,38,0.15)]">
           {/* Título (solo vertical: en horizontal va en la columna derecha) */}
           <div className="text-center landscape:hidden">
-            <p className="font-bebas text-5xl md:text-6xl tracking-wide uppercase leading-none">Escanea para entrar</p>
-            <p className="font-bebas text-3xl md:text-4xl tracking-wide uppercase leading-none text-red-500 mt-1">o para registrarte</p>
-            <p className="mt-2 text-base text-zinc-400">
-              Con la cámara de tu celular o desde la app Nenes Gym → <b className="text-zinc-200">Entrada</b>
+            <p className="font-bebas text-5xl md:text-6xl tracking-wide uppercase leading-none">
+              {sinConexion ? "Entra con tu PIN" : "Escanea para entrar"}
             </p>
+            {!sinConexion && (
+              <>
+                <p className="font-bebas text-3xl md:text-4xl tracking-wide uppercase leading-none text-red-500 mt-1">o para registrarte</p>
+                <p className="mt-2 text-base text-zinc-400">
+                  Con la cámara de tu celular o desde la app Nenes Gym → <b className="text-zinc-200">Entrada</b>
+                </p>
+              </>
+            )}
           </div>
 
           {/* QR */}
@@ -260,6 +393,12 @@ export function KioscoTorniquete() {
                 <p className="text-xl text-zinc-400">
                   El ingreso con QR está desactivado. Actívalo en el panel del admin → Ingresos → Modo de ingreso.
                 </p>
+              </div>
+            ) : sinConexion ? (
+              <div className="size-full rounded-3xl border-2 border-dashed border-amber-500/50 bg-amber-500/5 flex flex-col items-center justify-center gap-4 p-8 text-center">
+                <WifiOff className="size-20 text-amber-400" />
+                <p className="font-bebas text-5xl tracking-wide uppercase leading-none">Sin internet</p>
+                <p className="text-xl text-zinc-300">Por ahora entra con tu <b className="text-white">PIN</b>. El QR vuelve solo cuando regrese la señal.</p>
               </div>
             ) : (
               <div className="size-full rounded-3xl bg-white p-4 shadow-2xl">
@@ -275,11 +414,20 @@ export function KioscoTorniquete() {
           {/* Columna de información */}
           <div className="w-full max-w-xl flex flex-col gap-5 landscape:gap-6">
             <div className="hidden landscape:block">
-              <p className="font-bebas text-6xl tracking-wide uppercase leading-none">Escanea para entrar</p>
-              <p className="font-bebas text-4xl tracking-wide uppercase leading-none text-red-500 mt-1">o para registrarte</p>
+              {sinConexion ? (
+                <>
+                  <p className="font-bebas text-6xl tracking-wide uppercase leading-none">Entra con tu PIN</p>
+                  <p className="font-bebas text-4xl tracking-wide uppercase leading-none text-amber-400 mt-1">Sin internet por ahora</p>
+                </>
+              ) : (
+                <>
+                  <p className="font-bebas text-6xl tracking-wide uppercase leading-none">Escanea para entrar</p>
+                  <p className="font-bebas text-4xl tracking-wide uppercase leading-none text-red-500 mt-1">o para registrarte</p>
+                </>
+              )}
             </div>
 
-            <ol className="hidden landscape:flex flex-col gap-3">
+            <ol className={`hidden flex-col gap-3 ${sinConexion ? "" : "landscape:flex"}`}>
               {[
                 ["Abre la cámara de tu celular", "o la app Nenes Gym → Entrada"],
                 ["Apunta a este código", "y toca el enlace que aparece"],
@@ -305,12 +453,13 @@ export function KioscoTorniquete() {
                     activarSonidoYPantalla()
                     setPin("")
                     setOlvidoPin(false)
+                    setTeclado("pin")
                     setPinAbierto(true)
                     tocarTeclado()
                   }}
                   className="flex w-full items-center justify-center gap-3 rounded-2xl bg-red-600 hover:bg-red-700 px-8 py-4 text-xl font-bold shadow-lg shadow-red-600/30"
                 >
-                  <KeyRound className="size-6" /> ¿Sin celular? Entra con tu PIN
+                  <KeyRound className="size-6" /> {sinConexion ? "Escribir mi PIN" : "¿Sin celular? Entra con tu PIN"}
                 </button>
                 <button
                   onClick={(e) => {
@@ -318,6 +467,7 @@ export function KioscoTorniquete() {
                     activarSonidoYPantalla()
                     setPin("")
                     setOlvidoPin(true)
+                    setTeclado("pin")
                     setPinAbierto(true)
                     tocarTeclado()
                   }}
@@ -362,7 +512,9 @@ export function KioscoTorniquete() {
             <X className="size-6" />
           </button>
           <KeyRound className="size-12 text-red-500" />
-          <p className="font-bebas text-5xl tracking-wide uppercase">Escribe tu PIN</p>
+          <p className="font-bebas text-5xl tracking-wide uppercase">
+            {teclado === "encargado" ? "Código del encargado" : "Escribe tu PIN"}
+          </p>
           <div className="flex gap-3" aria-live="polite">
             {Array.from({ length: 6 }).map((_, i) => (
               <span
@@ -391,7 +543,7 @@ export function KioscoTorniquete() {
               </button>
             </div>
           )}
-          {olvidoPin ? (
+          {teclado === "encargado" ? null : olvidoPin ? (
             <div className="max-w-lg rounded-2xl border border-red-600/40 bg-red-600/10 px-6 py-4 text-center">
               <p className="text-xl font-bold">Tu PIN está en la app Nenes Gym</p>
               <p className="mt-1 text-lg text-zinc-300">

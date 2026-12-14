@@ -25,6 +25,10 @@ export async function GET() {
     .from("turnstile_events")
     .select("id, result, opened, created_at, source, client:clients(profile:profiles(full_name))")
     .eq("gym_id", GYM_ID)
+    // Lo sincronizado de un corte de internet y los códigos de encargado
+    // equivocados no se anuncian en la pantalla.
+    .eq("offline", false)
+    .neq("result", "BAD_CODE")
     .gt("created_at", desde.toISOString())
     .order("created_at", { ascending: true })
     .limit(20)

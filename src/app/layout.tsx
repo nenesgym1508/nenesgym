@@ -60,11 +60,14 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
                 if (sessionStorage.getItem(FLAG)) return;
 
                 navigator.serviceWorker.getRegistrations().then(function (regs) {
+                  // El de la tablet del torniquete (/torniquete) se queda: es
+                  // el que le permite abrir la pantalla sin internet.
+                  regs = regs.filter(function (r) { return !/\/torniquete\/?$/.test(r.scope); });
                   if (!regs.length) { sessionStorage.setItem(FLAG, '1'); return; }
                   return Promise.all(regs.map(function (r) { return r.unregister(); }))
                     .then(function () {
                       return window.caches ? caches.keys().then(function (keys) {
-                        return Promise.all(keys.map(function (k) { return caches.delete(k); }));
+                        return Promise.all(keys.filter(function (k) { return k.indexOf('ng-torniquete') !== 0; }).map(function (k) { return caches.delete(k); }));
                       }) : null;
                     })
                     .then(function () {

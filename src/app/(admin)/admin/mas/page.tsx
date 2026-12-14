@@ -74,6 +74,7 @@ export default async function AdminMasPage({
               initialName={gym?.name ?? "NENE'S GYM"}
               initialGraceDays={gym?.grace_days ?? GRACE_DAYS_DEFAULT}
               initialHorario={gym?.horario ?? null}
+              initialShellyIp={gym?.shelly_local_ip ?? null}
             />
 
             <PlansManager plans={plans} />

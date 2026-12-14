@@ -61,3 +61,63 @@ async function intentar(url: string, init: RequestInit): Promise<{ ok: boolean; 
     return { ok: false, detalle: e instanceof Error ? e.name : "error de red" }
   }
 }
+
+/**
+ * IP del Shelly dentro de la red del gym, según su nube. La tablet la guarda
+ * para abrirle directo por el Wi-Fi del local si se cae el internet.
+ * Devuelve null si la nube no responde o no la informa.
+ */
+export async function ipLocalDelShelly(): Promise<string | null> {
+  const { shellyServer, shellyAuthKey, shellyDeviceId } = torniqueteConfig()
+  if (!shellyServer || !shellyAuthKey || !shellyDeviceId) return null
+
+  const v2 = await leerJson(
+    `${shellyServer}/v2/devices/api/get?auth_key=${encodeURIComponent(shellyAuthKey)}`,
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ ids: [shellyDeviceId], select: ["status"] }),
+    }
+  )
+  const ip2 = buscarIp(v2)
+  if (ip2) return ip2
+
+  const v1 = await leerJson(`${shellyServer}/device/status`, {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({ id: shellyDeviceId, auth_key: shellyAuthKey }).toString(),
+  })
+  return buscarIp(v1)
+}
+
+async function leerJson(url: string, init: RequestInit): Promise<unknown> {
+  try {
+    const res = await fetch(url, { ...init, cache: "no-store", signal: AbortSignal.timeout(4000) })
+    if (!res.ok) return null
+    return await res.json()
+  } catch {
+    return null
+  }
+}
+
+const IP_PRIVADA = /^(10\.\d{1,3}|172\.(1[6-9]|2\d|3[01])|192\.168)\.\d{1,3}\.\d{1,3}$/
+
+/** Busca "sta_ip" (Gen2/Gen3) o wifi_sta.ip (Gen1) en cualquier nivel. */
+function buscarIp(nodo: unknown, profundidad = 0): string | null {
+  if (!nodo || typeof nodo !== "object" || profundidad > 8) return null
+  const obj = nodo as Record<string, unknown>
+  for (const clave of ["sta_ip", "ip"]) {
+    const v = obj[clave]
+    if (typeof v === "string" && IP_PRIVADA.test(v)) return v
+  }
+  for (const v of Object.values(obj)) {
+    const ip = buscarIp(v, profundidad + 1)
+    if (ip) return ip
+  }
+  return null
+}
+
+/** IP privada válida para guardar a mano (IP fija). */
+export function esIpLocal(ip: string) {
+  return IP_PRIVADA.test(ip.trim())
+}

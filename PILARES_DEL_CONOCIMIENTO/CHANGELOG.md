@@ -4,6 +4,31 @@
 
 ---
 
+## 📌 Sesión 30 — 2026-12-14 (Tablet: diseño, horario y modo sin internet)
+
+### 🎯 Qué se pidió
+
+*"Que aunque se vaya la señal siga recibiendo entradas, y cuando vuelva actualice todo."* Además: diseño horizontal de la tablet, horario editable y un solo QR ("Escanea para entrar o para registrarte").
+
+### ✅ Qué se hizo
+
+- **Diseño de la tablet**: dos columnas en horizontal (QR | pasos, PIN, info), vertical apilado. Horario desde `gyms.horario` (049), editable en Admin → Más → Datos del gimnasio.
+- **Modo sin internet (050)**:
+  - La tablet guarda cada 5 min una copia de los miembros (`/api/torniquete/offline`: PIN con hash + sal, plan vigente, turnos de hoy, última apertura, IP local del Shelly).
+  - Sin internet, el PIN se decide en la tablet con `src/lib/torniquete/offline-reglas.ts` (espejo de `check_in_client`) y se abre el Shelly por la red del local (`http://IP/rpc/Switch.Set`).
+  - Cada intento queda en una cola (localStorage) y se manda a `/api/torniquete/sincronizar` cuando vuelve la señal: `turnstile_events.offline_id` evita duplicados y `check_in_client_at` registra la asistencia con la hora real.
+  - IP del Shelly: la informa su nube (automática) o se fija a mano en Admin (`gyms.shelly_local_ip`).
+  - Service worker propio (`public/torniquete-sw.js`, scope `/torniquete`) para que la pantalla abra sin internet. El script de limpieza de SW del layout lo respeta.
+  - Botón **Encargado** en la tablet: abre con el código de la tablet, primero por red local (sirve para probar) y si no por internet (`/api/torniquete/encargado`).
+- Sin internet el QR no funciona (lo firma el servidor): la pantalla pide el PIN.
+
+### ⚠️ Pendiente en el gym
+
+- Probar en la tablet que Chrome deje hablar con el Shelly por la red local (permiso "dispositivos de la red local"). Si no deja: Fully Kiosk Browser con contenido mixto permitido.
+- Opcional: IP fija del Shelly.
+
+---
+
 ## 📌 Sesión 29 — 2026-12-12 (Torniquete de la entrada con QR)
 
 ### 🎯 Qué se pidió

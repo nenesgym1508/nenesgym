@@ -10,7 +10,7 @@ export function getGymSettings() {
       const supabase = createAdminClient()
       const { data } = await supabase
         .from("gyms")
-        .select("id, name, grace_days, currency, timezone, checkin_token, nequi_number, nequi_titular, daviplata_number, daviplata_titular, entry_mode, horario")
+        .select("id, name, grace_days, currency, timezone, checkin_token, nequi_number, nequi_titular, daviplata_number, daviplata_titular, entry_mode, horario, shelly_local_ip")
         .eq("id", GYM_ID)
         .single()
       return data as (typeof data & {
