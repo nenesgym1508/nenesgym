@@ -726,6 +726,7 @@ export type Database = {
           created_at: string
           document_id: string | null
           emergency_contact: string | null
+          entry_pin: string | null
           gym_id: string
           id: string
           notes: string | null
@@ -741,6 +742,7 @@ export type Database = {
           created_at?: string
           document_id?: string | null
           emergency_contact?: string | null
+          entry_pin?: string | null
           gym_id: string
           id?: string
           notes?: string | null
@@ -756,6 +758,7 @@ export type Database = {
           created_at?: string
           document_id?: string | null
           emergency_contact?: string | null
+          entry_pin?: string | null
           gym_id?: string
           id?: string
           notes?: string | null
@@ -1136,6 +1139,12 @@ export type Database = {
           label?: string
           position?: number
         }
+        Relationships: []
+      }
+      entry_pin_changes: {
+        Row: { client_id: string; created_at: string; id: string; ok: boolean }
+        Insert: { client_id: string; created_at?: string; id?: string; ok: boolean }
+        Update: { client_id?: string; created_at?: string; id?: string; ok?: boolean }
         Relationships: []
       }
       turnstile_events: {

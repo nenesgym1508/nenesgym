@@ -45,6 +45,14 @@ Por ahora el gimnasio sigue con el ingreso **manual**. `gyms.entry_mode` (`'manu
 - `qr`: el socio ve «Escanear para entrar»; `clientCheckInAction` rechaza el botón de la app.
 - «Abrir torniquete» del admin funciona en los dos modos.
 
+### 🔢 PIN de entrada (migración 048)
+
+Para entrar sin celular. `clients.entry_pin` (6 dígitos, único por gimnasio), generado al azar al crear el socio y para los 195 existentes. Un trigger impide cambiarlo salvo desde el servidor (`cambiarPinAction`, con límite de 5 intentos fallidos por hora en `entry_pin_changes`; no acepta 111111, 123456…).
+- Socio: tarjeta «Tu PIN de entrada» arriba en el Inicio (oculto con ojo) y botón «Cambiar».
+- Tablet: «¿Sin celular? Entrar con PIN» → teclado → `POST /api/torniquete/pin` (5 PIN errados en 1 min bloquean el teclado). Mismo flujo que el QR (`procesarIngreso(cliente, "pin")`).
+- Admin: el PIN se ve en cada tarjeta de Clientes y en la ficha del cliente.
+- Solo funciona con el modo de ingreso en «QR (torniquete)».
+
 ### ⏭️ Pendiente
 
 1. ~~Migraciones 045/046~~ y ~~variables en Vercel~~: hechas el 2026-12-14.

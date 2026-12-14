@@ -10,6 +10,8 @@ export type IngresoRespuesta = {
   titulo: string
   mensaje: string
   nombre?: string
+  /** Registro en turnstile_events (la tablet lo usa para no mostrarlo dos veces). */
+  eventoId?: string
 }
 
 interface CheckInRpc {
@@ -30,7 +32,7 @@ export function primerNombre(nombre: string | null | undefined) {
  * ingreso (check_in_client), registra la asistencia y le pide al Shelly que
  * abra. Deja todo en turnstile_events, que es lo que la tablet muestra.
  */
-export async function procesarIngreso(clientId: string): Promise<IngresoRespuesta> {
+export async function procesarIngreso(clientId: string, fuente: "qr" | "pin" = "qr"): Promise<IngresoRespuesta> {
   const admin = createAdminClient()
 
   const { data: cliente, error: errCliente } = await admin
@@ -50,14 +52,14 @@ export async function procesarIngreso(clientId: string): Promise<IngresoRespuest
   const perfil = cliente.profile as { full_name?: string | null } | null
   const nombre = primerNombre(perfil?.full_name)
 
-  const registrar = (result: string, opened: boolean) =>
-    admin.from("turnstile_events").insert({
-      gym_id: cliente.gym_id,
-      client_id: cliente.id,
-      source: "qr",
-      result,
-      opened,
-    })
+  const registrar = async (result: string, opened: boolean) => {
+    const { data } = await admin
+      .from("turnstile_events")
+      .insert({ gym_id: cliente.gym_id, client_id: cliente.id, source: fuente, result, opened })
+      .select("id")
+      .single()
+    return data?.id
+  }
 
   // Último momento en que el torniquete le abrió a este socio.
   const { data: ultimo } = await admin
@@ -97,8 +99,9 @@ export async function procesarIngreso(clientId: string): Promise<IngresoRespuest
     // enseguida: evita que alguien escanee por otro que está detrás.
     const faltan = Math.ceil(REENTRY_MIN_MINUTES - segundosDesdeUltimo / 60)
     if (faltan > 0) {
-      await registrar("REENTRY_TOO_SOON", false)
+      const eventoId = await registrar("REENTRY_TOO_SOON", false)
       return {
+        eventoId,
         ok: false,
         codigo: "REENTRY_TOO_SOON",
         titulo: "Ya entraste hace un momento",
@@ -110,8 +113,9 @@ export async function procesarIngreso(clientId: string): Promise<IngresoRespuest
     titulo = `¡Hola de nuevo, ${nombre}!`
     mensaje = "Tu ingreso de hoy ya estaba registrado."
   } else {
-    await registrar(rpc.code ?? "REJECTED", false)
+    const eventoId = await registrar(rpc.code ?? "REJECTED", false)
     return {
+      eventoId,
       ok: false,
       codigo: rpc.code ?? "REJECTED",
       titulo: `${nombre}, no puedes entrar`,
@@ -123,8 +127,9 @@ export async function procesarIngreso(clientId: string): Promise<IngresoRespuest
   const abrir = await abrirTorniquete()
   if (!abrir.ok) {
     console.error("[torniquete] Shelly:", abrir.error)
-    await registrar("DEVICE_ERROR", false)
+    const eventoId = await registrar("DEVICE_ERROR", false)
     return {
+      eventoId,
       ok: false,
       codigo: "DEVICE_ERROR",
       titulo: "El torniquete no respondió",
@@ -133,6 +138,6 @@ export async function procesarIngreso(clientId: string): Promise<IngresoRespuest
     }
   }
 
-  await registrar(codigo, true)
-  return { ok: true, codigo, titulo, mensaje, nombre }
+  const eventoId = await registrar(codigo, true)
+  return { ok: true, codigo, titulo, mensaje, nombre, eventoId }
 }

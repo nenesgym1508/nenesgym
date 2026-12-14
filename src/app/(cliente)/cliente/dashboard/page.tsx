@@ -13,6 +13,7 @@ import { DashboardCalendar } from "@/components/cliente/dashboard-calendar"
 import { MembershipSummaryCard } from "@/components/cliente/membership-summary-card"
 import { TodayStatusCard } from "@/components/cliente/today-status-card"
 import { BotonEscanearEntrada } from "@/components/torniquete/boton-escanear-entrada"
+import { PinEntradaCard } from "@/components/cliente/pin-entrada-card"
 import { getEntryMode } from "@/services/gym.service"
 import { TodayRoutineCard } from "@/components/cliente/today-routine-card"
 import { QuickProgressCard } from "@/components/cliente/quick-progress-card"
@@ -141,6 +142,9 @@ export default async function ClienteDashboardPage() {
         }}
       />
       <div className="p-4 md:px-10 md:py-8 space-y-4">
+        {/* 0. PIN de entrada: lo primero, para tenerlo a mano en la puerta */}
+        <PinEntradaCard pinInicial={(client as { entry_pin?: string | null } | null)?.entry_pin ?? null} />
+
         {/* 1. Saludo + avatar */}
         <div className="animate-in fade-in slide-in-from-bottom-3 duration-500 fill-mode-both flex items-start justify-between gap-3">
           <div>

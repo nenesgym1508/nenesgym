@@ -128,6 +128,14 @@ export default async function AdminClienteDetallePage({
             ) : (
               <p className="text-[11px] text-zinc-500 truncate">{clientProfile?.email ?? ""}</p>
             )}
+            {(clientData as { entry_pin?: string | null }).entry_pin && (
+              <p className="text-[11px] text-zinc-400">
+                PIN de entrada{" "}
+                <span className="font-mono font-bold tracking-widest text-zinc-100">
+                  {(clientData as { entry_pin?: string | null }).entry_pin}
+                </span>
+              </p>
+            )}
           </div>
         </div>
         {effectiveStatus && <MembershipBadge status={effectiveStatus} />}

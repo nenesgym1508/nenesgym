@@ -36,6 +36,8 @@ export type AdminClientRow = {
   auto_aprobacion: boolean
   comprobante_bloqueado?: boolean
   profile: { full_name?: string | null; email?: string | null } | null
+  /** PIN de entrada en la tablet (migración 048). */
+  entryPin?: string | null
   effectiveStatus: MembershipStatus | null
   remainingDays: number
   planName: string | null
@@ -112,7 +114,16 @@ export async function searchAdminClients(
     ...computeClientBadge(r.membership as MembershipLike | null),
   }))
   const total = Number(data?.[0]?.total_count ?? 0)
-  return { rows, total, page, pageSize }
+  return { rows: await conPines(rows), total, page, pageSize }
+}
+
+/** Agrega el PIN de entrada a cada fila (una consulta para toda la página). */
+async function conPines(rows: AdminClientRow[]): Promise<AdminClientRow[]> {
+  if (rows.length === 0) return rows
+  const supabase = await createClient()
+  const { data } = await supabase.from("clients").select("id, entry_pin").in("id", rows.map((r) => r.id))
+  const pines = new Map((data ?? []).map((c) => [c.id, c.entry_pin]))
+  return rows.map((r) => ({ ...r, entryPin: pines.get(r.id) ?? null }))
 }
 
 // Fallback sin RPC: carga completa (limit 500) + búsqueda/filtro/paginación en JS.
@@ -152,7 +163,7 @@ async function fallbackSearchAdminClients(
   filtered.sort((a, b) => (a.profile?.full_name ?? "").localeCompare(b.profile?.full_name ?? ""))
   const total = filtered.length
   const rows = filtered.slice((page - 1) * pageSize, (page - 1) * pageSize + pageSize)
-  return { rows, total, page, pageSize }
+  return { rows: await conPines(rows), total, page, pageSize }
 }
 
 export async function getAllClientsWithMembership() {

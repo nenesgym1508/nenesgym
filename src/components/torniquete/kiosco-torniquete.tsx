@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react"
 import QRCode from "qrcode"
-import { CheckCircle2, XCircle, Maximize, WifiOff } from "lucide-react"
+import { CheckCircle2, XCircle, Maximize, WifiOff, KeyRound, Delete, X, Loader2 } from "lucide-react"
 
 /**
  * Pantalla de la tablet de la entrada: muestra un QR que cambia cada pocos
@@ -24,6 +24,7 @@ const RECHAZOS: Record<string, string> = {
   REENTRY_TOO_SOON: "Ya entraste hace un momento",
   DEVICE_ERROR: "El torniquete no respondió. Avisa en recepción",
   NOT_A_MEMBER: "No estás registrado como socio",
+  BAD_PIN: "PIN incorrecto",
 }
 
 function textoEvento(e: Evento) {
@@ -45,6 +46,10 @@ export function KioscoTorniquete() {
   const [modoManual, setModoManual] = useState(false)
   const [hora, setHora] = useState("")
   const [resultado, setResultado] = useState<{ ok: boolean; titulo: string; mensaje: string } | null>(null)
+  const [pinAbierto, setPinAbierto] = useState(false)
+  const [pin, setPin] = useState("")
+  const [enviandoPin, setEnviandoPin] = useState(false)
+  const pinTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   // El reloj de la tablet puede no coincidir con el del servidor: el servidor
   // decide la ventana (últimos segundos) y aquí solo se evitan repetidos.
   const primeraVezRef = useRef(true)
@@ -90,6 +95,59 @@ export function KioscoTorniquete() {
     }
   }, [])
 
+  const mostrar = useCallback((r: { ok: boolean; titulo: string; mensaje: string }) => {
+    pitar(r.ok)
+    setResultado(r)
+    if (timerRef.current) clearTimeout(timerRef.current)
+    timerRef.current = setTimeout(() => setResultado(null), RESULTADO_MS)
+    // Un QR nuevo después de cada uso: el que se vio ya no sirve para otro.
+    cargarQr()
+  }, [pitar, cargarQr])
+
+  // Teclado del PIN: se cierra solo si nadie lo toca en 30 s.
+  const tocarTeclado = useCallback(() => {
+    if (pinTimerRef.current) clearTimeout(pinTimerRef.current)
+    pinTimerRef.current = setTimeout(() => {
+      setPinAbierto(false)
+      setPin("")
+    }, 30_000)
+  }, [])
+
+  const enviarPin = useCallback(async (valor: string) => {
+    setEnviandoPin(true)
+    let r: { ok: boolean; titulo: string; mensaje: string; eventoId?: string }
+    try {
+      const res = await fetch("/api/torniquete/pin", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ pin: valor }),
+        cache: "no-store",
+        signal: AbortSignal.timeout(15_000),
+      })
+      if (res.status === 401) {
+        window.location.reload()
+        return
+      }
+      r = await res.json()
+    } catch {
+      r = { ok: false, titulo: "Sin conexión", mensaje: "Revisa el Wi-Fi de la tablet." }
+    }
+    if (r.eventoId) vistosRef.current.add(r.eventoId)
+    setEnviandoPin(false)
+    setPin("")
+    setPinAbierto(false)
+    if (pinTimerRef.current) clearTimeout(pinTimerRef.current)
+    mostrar({ ok: r.ok, titulo: r.titulo, mensaje: r.mensaje })
+  }, [mostrar])
+
+  function teclear(d: string) {
+    tocarTeclado()
+    if (enviandoPin) return
+    const nuevo = (pin + d).slice(0, 6)
+    setPin(nuevo)
+    if (nuevo.length === 6) void enviarPin(nuevo)
+  }
+
   const revisarEventos = useCallback(async () => {
     try {
       const res = await fetch("/api/torniquete/eventos", {
@@ -106,17 +164,11 @@ export function KioscoTorniquete() {
         return
       }
       if (nuevos.length === 0) return
-      const ultimo = textoEvento(nuevos[nuevos.length - 1])
-      pitar(ultimo.ok)
-      setResultado(ultimo)
-      if (timerRef.current) clearTimeout(timerRef.current)
-      timerRef.current = setTimeout(() => setResultado(null), RESULTADO_MS)
-      // Un QR nuevo después de cada uso: el que se vio ya no sirve para otro.
-      cargarQr()
+      mostrar(textoEvento(nuevos[nuevos.length - 1]))
     } catch {
       // sin red: se reintenta en el siguiente ciclo
     }
-  }, [pitar, cargarQr])
+  }, [mostrar])
 
   useEffect(() => {
     const primero = setTimeout(cargarQr, 0)
@@ -133,6 +185,7 @@ export function KioscoTorniquete() {
       clearInterval(ev)
       clearInterval(reloj)
       if (timerRef.current) clearTimeout(timerRef.current)
+      if (pinTimerRef.current) clearTimeout(pinTimerRef.current)
     }
   }, [cargarQr, revisarEventos])
 
@@ -203,7 +256,63 @@ export function KioscoTorniquete() {
           Abre la app Nenes Gym → <b>Entrada</b> → <b>Escanear</b>
           <span className="block text-sm text-zinc-500 mt-1">o apunta la cámara de tu celular al código</span>
         </p>
+        {!modoManual && (
+          <button
+            onClick={(e) => {
+              e.stopPropagation()
+              activarSonidoYPantalla()
+              setPin("")
+              setPinAbierto(true)
+              tocarTeclado()
+            }}
+            className="flex items-center gap-3 rounded-2xl border-2 border-zinc-600 px-8 py-4 text-xl font-bold hover:bg-zinc-800"
+          >
+            <KeyRound className="size-6 text-red-500" /> ¿Sin celular? Entrar con PIN
+          </button>
+        )}
       </div>
+
+      {pinAbierto && (
+        <div className="absolute inset-0 bg-zinc-950 flex flex-col items-center justify-center gap-6 px-6" onClick={(e) => e.stopPropagation()}>
+          <button
+            onClick={() => { setPinAbierto(false); setPin("") }}
+            aria-label="Cerrar"
+            className="absolute top-6 right-6 p-3 rounded-full bg-white/10"
+          >
+            <X className="size-6" />
+          </button>
+          <p className="font-bebas text-5xl tracking-wide uppercase">Escribe tu PIN</p>
+          <div className="flex gap-3" aria-live="polite">
+            {Array.from({ length: 6 }).map((_, i) => (
+              <span
+                key={i}
+                className={`size-6 rounded-full border-2 ${i < pin.length ? "bg-white border-white" : "border-zinc-500"}`}
+              />
+            ))}
+          </div>
+          {enviandoPin ? (
+            <Loader2 className="size-14 animate-spin text-red-500" />
+          ) : (
+            <div className="grid grid-cols-3 gap-4">
+              {["1", "2", "3", "4", "5", "6", "7", "8", "9"].map((d) => (
+                <button key={d} onClick={() => teclear(d)} className="size-24 rounded-full bg-zinc-800 active:bg-zinc-600 text-4xl font-bold">
+                  {d}
+                </button>
+              ))}
+              <span />
+              <button onClick={() => teclear("0")} className="size-24 rounded-full bg-zinc-800 active:bg-zinc-600 text-4xl font-bold">0</button>
+              <button
+                onClick={() => { tocarTeclado(); setPin((p) => p.slice(0, -1)) }}
+                aria-label="Borrar"
+                className="size-24 rounded-full flex items-center justify-center active:bg-zinc-800"
+              >
+                <Delete className="size-9" />
+              </button>
+            </div>
+          )}
+          <p className="text-zinc-500 text-center">Tu PIN aparece arriba en el Inicio de la app. Si no lo sabes, pide ayuda en recepción.</p>
+        </div>
+      )}
 
       {resultado && (
         <div

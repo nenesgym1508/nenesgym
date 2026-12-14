@@ -27,6 +27,7 @@ type ClientRow = {
   auto_aprobacion: boolean
   comprobante_bloqueado?: boolean
   profile: { full_name?: string | null; email?: string | null } | null
+  entryPin?: string | null
   effectiveStatus: MembershipStatus | null
   remainingDays: number
   planName: string | null
@@ -195,6 +196,11 @@ export function ClientsList({ clients, plans, total, page, pageSize, search, sta
                       <h4 className="font-bebas font-bold text-xl tracking-wide uppercase text-white">
                         {clientName}
                       </h4>
+                      {c.entryPin && (
+                        <p className="text-xs text-zinc-400 -mt-0.5">
+                          PIN <span className="font-mono font-bold tracking-widest text-zinc-100">{c.entryPin}</span>
+                        </p>
+                      )}
                       {isActive ? (
                         <span className="text-[10px] text-green-500 bg-green-500/10 border border-green-500/20 rounded-md px-2.5 py-0.5 mt-1 inline-block font-semibold">
                           Activa
