@@ -33,6 +33,22 @@ export async function isKioskAuthorized(): Promise<boolean> {
 export async function authorizeKiosk(code: string): Promise<boolean> {
   const { kioskCode } = torniqueteConfig()
   if (!kioskCode || !iguales(code.trim(), kioskCode)) return false
+  await ponerCookie(kioskCode)
+  return true
+}
+
+/**
+ * Para quien ya demostró ser admin con su sesión: no hace falta el código.
+ * Quien llama DEBE haber verificado el rol antes.
+ */
+export async function authorizeKioskAsAdmin(): Promise<boolean> {
+  const { kioskCode } = torniqueteConfig()
+  if (!kioskCode) return false
+  await ponerCookie(kioskCode)
+  return true
+}
+
+async function ponerCookie(kioskCode: string) {
   ;(await cookies()).set(KIOSK_COOKIE, huella(kioskCode), {
     httpOnly: true,
     secure: process.env.NODE_ENV === "production",
@@ -40,5 +56,4 @@ export async function authorizeKiosk(code: string): Promise<boolean> {
     path: "/",
     maxAge: ONE_YEAR,
   })
-  return true
 }

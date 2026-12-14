@@ -1,18 +1,41 @@
 "use client"
 
-import { useActionState, useEffect } from "react"
+import { useActionState, useEffect, useState } from "react"
 import { useRouter } from "next/navigation"
 import { KeyRound } from "lucide-react"
-import { activarKioscoAction } from "@/actions/torniquete.actions"
+import { activarKioscoAction, activarKioscoComoAdminAction } from "@/actions/torniquete.actions"
 
-export function ActivarKiosco() {
+export function ActivarKiosco({ esAdmin = false }: { esAdmin?: boolean }) {
   const router = useRouter()
   const [state, formAction, pending] = useActionState(activarKioscoAction, null)
+  const [errorAdmin, setErrorAdmin] = useState<string | null>(null)
 
   // La cookie ya quedó puesta: se vuelve a pedir la página y aparece el lector.
   useEffect(() => {
     if (state?.ok) router.refresh()
   }, [state, router])
+
+  // Admin con sesión abierta: se activa sola, sin escribir el código.
+  useEffect(() => {
+    if (!esAdmin) return
+    let vivo = true
+    activarKioscoComoAdminAction()
+      .then((r) => {
+        if (!vivo) return
+        if (r.ok) router.refresh()
+        else setErrorAdmin(r.error ?? "No se pudo activar.")
+      })
+      .catch(() => vivo && setErrorAdmin("Sin conexión. Intenta de nuevo."))
+    return () => { vivo = false }
+  }, [esAdmin, router])
+
+  if (esAdmin && !errorAdmin) {
+    return (
+      <main className="min-h-full flex items-center justify-center p-6 bg-zinc-950">
+        <p className="font-bebas text-3xl tracking-wide uppercase text-zinc-300">Activando torniquete…</p>
+      </main>
+    )
+  }
 
   return (
     <main className="min-h-full flex items-center justify-center p-6 bg-zinc-950">
@@ -35,7 +58,7 @@ export function ActivarKiosco() {
           placeholder="Código del kiosco"
           className="w-full h-12 rounded-xl border border-zinc-700 bg-zinc-900 px-4 text-center text-lg text-white placeholder:text-zinc-600 focus:outline-none focus:border-red-600"
         />
-        {state?.error && <p className="text-sm text-red-400">{state.error}</p>}
+        {(state?.error || errorAdmin) && <p className="text-sm text-red-400">{state?.error ?? errorAdmin}</p>}
         <button
           type="submit"
           disabled={pending}

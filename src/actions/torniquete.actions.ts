@@ -3,7 +3,7 @@
 import { createClient } from "@/lib/supabase/server"
 import { createAdminClient } from "@/lib/supabase/admin"
 import { requireAdmin } from "@/lib/auth/require-admin"
-import { authorizeKiosk } from "@/lib/torniquete/kiosk-auth"
+import { authorizeKiosk, authorizeKioskAsAdmin } from "@/lib/torniquete/kiosk-auth"
 import { torniqueteConfig } from "@/lib/torniquete/config"
 import { createQrToken } from "@/lib/torniquete/qr-token"
 import { abrirTorniquete } from "@/lib/torniquete/shelly"
@@ -40,6 +40,14 @@ export async function activarKioscoAction(
   }
   const ok = await authorizeKiosk(code)
   return ok ? { ok: true } : { error: "Código incorrecto." }
+}
+
+/** Con la sesión del admin abierta, la tablet se activa sin escribir el código. */
+export async function activarKioscoComoAdminAction(): Promise<{ error?: string; ok?: boolean }> {
+  const guard = await requireAdmin()
+  if ("error" in guard) return { error: guard.error ?? "Sin permisos" }
+  const ok = await authorizeKioskAsAdmin()
+  return ok ? { ok: true } : { error: "Falta configurar TORNIQUETE_KIOSK_CODE en el servidor." }
 }
 
 /** Botón del admin: abre el torniquete una vez (visitante, día de prueba…). */

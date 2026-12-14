@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation"
-import { Clock } from "lucide-react"
+import Link from "next/link"
+import { Clock, QrCode } from "lucide-react"
 import { getAuthenticatedSession } from "@/lib/auth/session"
 import { getGymSettings } from "@/services/gym.service"
 import { getTodayAttendance } from "@/services/attendance.service"
@@ -62,6 +63,12 @@ export default async function AdminAsistenciasPage() {
         <div className="flex flex-wrap gap-2">
           <ManualCheckInModal clients={clientOptions} />
           <AbrirTorniqueteButton />
+          <Link
+            href="/torniquete"
+            className="inline-flex h-10 items-center gap-2 rounded-xl border border-zinc-700 px-4 text-sm font-semibold text-zinc-200 hover:bg-zinc-800"
+          >
+            <QrCode className="size-4" /> Pantalla del torniquete
+          </Link>
         </div>
 
         {eventos.length > 0 && (

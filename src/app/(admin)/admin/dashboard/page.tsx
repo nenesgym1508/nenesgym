@@ -9,6 +9,7 @@ import { getAvailablePlans } from "@/services/payments.service"
 import { logoutAction } from "@/actions/auth.actions"
 import { ClientSearchBox } from "@/components/admin/client-search-box"
 import { NewClientModal } from "@/components/admin/new-client-modal"
+import { AbrirTorniqueteButton } from "@/components/admin/abrir-torniquete-button"
 import { PendingPaymentsPreview } from "@/components/admin/pending-payments-preview"
 import { formatDatetime } from "@/lib/dates"
 import { GYM_ID } from "@/constants/plans"
@@ -96,6 +97,7 @@ export default async function AdminDashboardPage() {
           <Plus className="size-5 text-red-500" />
           Asignar rutina
         </Link>
+        <AbrirTorniqueteButton ancho />
       </div>
 
       {/* Stats Cards */}
