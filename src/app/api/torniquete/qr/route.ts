@@ -3,6 +3,8 @@ import { isKioskAuthorized } from "@/lib/torniquete/kiosk-auth"
 import { torniqueteConfig } from "@/lib/torniquete/config"
 import { createKioskToken } from "@/lib/torniquete/qr-token"
 import { getEntryMode } from "@/services/gym.service"
+import { createAdminClient } from "@/lib/supabase/admin"
+import { GYM_ID } from "@/constants/plans"
 
 export const dynamic = "force-dynamic"
 
@@ -23,5 +25,8 @@ export async function GET(request: Request) {
   }
   const { token, expiresAt } = createKioskToken(qrSecret)
   const url = `${new URL(request.url).origin}/cliente/entrar?t=${encodeURIComponent(token)}`
-  return NextResponse.json({ url, expiresAt }, { headers: { "Cache-Control": "no-store" } })
+  // El horario viaja con el QR: la tablet lo pide cada minuto, así un cambio
+  // del admin aparece solo.
+  const { data: gym } = await createAdminClient().from("gyms").select("horario").eq("id", GYM_ID).maybeSingle()
+  return NextResponse.json({ url, expiresAt, horario: gym?.horario ?? null }, { headers: { "Cache-Control": "no-store" } })
 }

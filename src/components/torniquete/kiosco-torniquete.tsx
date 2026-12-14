@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react"
 import QRCode from "qrcode"
-import { CheckCircle2, XCircle, Maximize, WifiOff, KeyRound, Delete, X, Loader2, Clock, CreditCard } from "lucide-react"
+import { CheckCircle2, XCircle, Maximize, WifiOff, KeyRound, Delete, X, Loader2, Clock, CreditCard, Repeat } from "lucide-react"
 
 /**
  * Pantalla de la tablet de la entrada: muestra un QR que cambia cada pocos
@@ -48,6 +48,7 @@ export function KioscoTorniquete() {
   const [resultado, setResultado] = useState<{ ok: boolean; titulo: string; mensaje: string } | null>(null)
   const [pinAbierto, setPinAbierto] = useState(false)
   const [olvidoPin, setOlvidoPin] = useState(false)
+  const [horario, setHorario] = useState<string[]>([])
   const [pin, setPin] = useState("")
   const [enviandoPin, setEnviandoPin] = useState(false)
   const pinTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
@@ -88,7 +89,8 @@ export function KioscoTorniquete() {
       }
       if (!res.ok) throw new Error(String(res.status))
       setModoManual(false)
-      const { url } = (await res.json()) as { url: string }
+      const { url, horario: h } = (await res.json()) as { url: string; horario?: string | null }
+      setHorario(h?.trim() ? h.split("\n").map((l) => l.trim()).filter(Boolean) : [])
       setSvg(await QRCode.toString(url, { type: "svg", errorCorrectionLevel: "M", margin: 2 }))
       setSinConexion(false)
     } catch {
@@ -241,15 +243,18 @@ export function KioscoTorniquete() {
 
       <div className="flex-1 min-h-0 flex p-5">
         {/* Entrada: QR a un lado, instrucciones y PIN al otro (en vertical, apilado) */}
-        <section className="flex-1 min-h-0 flex flex-col landscape:flex-row items-center justify-center gap-6 landscape:gap-12 rounded-3xl border-2 border-red-600/60 bg-zinc-900/60 px-6 py-6 landscape:px-12 shadow-[0_0_40px_rgba(220,38,38,0.15)]">
+        <section className="flex-1 min-h-0 overflow-y-auto flex flex-col landscape:flex-row items-center justify-center gap-5 landscape:gap-12 rounded-3xl border-2 border-red-600/60 bg-zinc-900/60 px-6 py-6 landscape:px-12 shadow-[0_0_40px_rgba(220,38,38,0.15)]">
           {/* Título (solo vertical: en horizontal va en la columna derecha) */}
           <div className="text-center landscape:hidden">
             <p className="font-bebas text-5xl md:text-6xl tracking-wide uppercase leading-none">Escanea para entrar</p>
             <p className="font-bebas text-3xl md:text-4xl tracking-wide uppercase leading-none text-red-500 mt-1">o para registrarte</p>
+            <p className="mt-2 text-base text-zinc-400">
+              Con la cámara de tu celular o desde la app Nenes Gym → <b className="text-zinc-200">Entrada</b>
+            </p>
           </div>
 
           {/* QR */}
-          <div className="shrink-0 w-full max-w-[min(78vw,46vh)] landscape:w-[min(42vw,70vh)] landscape:max-w-none aspect-square">
+          <div className="shrink-0 w-full max-w-[min(72vw,38vh)] landscape:w-[min(42vw,70vh)] landscape:max-w-none aspect-square">
             {modoManual ? (
               <div className="size-full rounded-3xl border-2 border-dashed border-zinc-700 flex items-center justify-center p-8 text-center">
                 <p className="text-xl text-zinc-400">
@@ -274,7 +279,7 @@ export function KioscoTorniquete() {
               <p className="font-bebas text-4xl tracking-wide uppercase leading-none text-red-500 mt-1">o para registrarte</p>
             </div>
 
-            <ol className="flex flex-col gap-3">
+            <ol className="hidden landscape:flex flex-col gap-3">
               {[
                 ["Abre la cámara de tu celular", "o la app Nenes Gym → Entrada"],
                 ["Apunta a este código", "y toca el enlace que aparece"],
@@ -293,7 +298,7 @@ export function KioscoTorniquete() {
             </ol>
 
             {!modoManual && (
-              <div className="flex flex-col items-start gap-2 border-t border-white/10 pt-5 portrait:items-center">
+              <div className="flex flex-col items-start gap-2 landscape:border-t border-white/10 landscape:pt-5 portrait:items-center">
                 <button
                   onClick={(e) => {
                     e.stopPropagation()
@@ -324,8 +329,17 @@ export function KioscoTorniquete() {
             )}
 
             <div className="flex flex-col gap-2 rounded-2xl bg-white/5 px-5 py-4 text-base text-zinc-300">
+              {horario.length > 0 && (
+                <div className="flex items-start gap-3">
+                  <Clock className="size-5 shrink-0 text-red-500 mt-0.5" />
+                  <div>
+                    <b className="text-white">Horario</b>
+                    {horario.map((l) => <p key={l}>{l}</p>)}
+                  </div>
+                </div>
+              )}
               <p className="flex items-start gap-3">
-                <Clock className="size-5 shrink-0 text-red-500 mt-0.5" />
+                <Repeat className="size-5 shrink-0 text-red-500 mt-0.5" />
                 <span>Puedes entrar <b className="text-white">2 veces al día</b>: una en la mañana y otra en la tarde. Solo la primera descuenta un día de tu plan.</span>
               </p>
               <p className="flex items-start gap-3">

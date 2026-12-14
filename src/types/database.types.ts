@@ -994,6 +994,7 @@ export type Database = {
           daviplata_number: string | null
           daviplata_titular: string | null
           grace_days: number
+          horario: string | null
           id: string
           logo_url: string | null
           name: string
@@ -1011,6 +1012,7 @@ export type Database = {
           daviplata_number?: string | null
           daviplata_titular?: string | null
           grace_days?: number
+          horario?: string | null
           id?: string
           logo_url?: string | null
           name: string
@@ -1028,6 +1030,7 @@ export type Database = {
           daviplata_number?: string | null
           daviplata_titular?: string | null
           grace_days?: number
+          horario?: string | null
           id?: string
           logo_url?: string | null
           name?: string

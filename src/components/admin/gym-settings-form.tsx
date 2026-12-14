@@ -10,14 +10,17 @@ import { updateGymSettingsAction } from "@/actions/admin.actions"
 interface GymSettingsFormProps {
   initialName: string
   initialGraceDays: number
+  initialHorario?: string | null
 }
 
 export function GymSettingsForm({
   initialName,
   initialGraceDays,
+  initialHorario,
 }: GymSettingsFormProps) {
   const [name, setName] = useState(initialName)
   const [graceDays, setGraceDays] = useState(String(initialGraceDays))
+  const [horario, setHorario] = useState(initialHorario ?? "")
   const [loading, setLoading] = useState(false)
   const [msg, setMsg] = useState<{ type: "ok" | "err"; text: string } | null>(null)
 
@@ -28,6 +31,7 @@ export function GymSettingsForm({
     const result = await updateGymSettingsAction({
       name: name.trim(),
       graceDays: Number(graceDays),
+      horario,
     })
     setLoading(false)
     if (result?.error) setMsg({ type: "err", text: result.error })
@@ -63,6 +67,22 @@ export function GymSettingsForm({
           <p className="text-xs text-zinc-600">
             Días extra que un cliente puede seguir entrando después de que vence su membresía.
           </p>
+
+          <div className="space-y-1.5">
+            <label htmlFor="gym_horario" className="text-sm font-medium text-zinc-300">Horario</label>
+            <textarea
+              id="gym_horario"
+              value={horario}
+              onChange={(e) => setHorario(e.target.value)}
+              rows={3}
+              maxLength={300}
+              placeholder={"Mañana: 5:00 a. m. – 10:00 a. m.\nTarde: 5:00 p. m. – 9:00 p. m."}
+              className="w-full rounded-lg border border-zinc-700 bg-zinc-900 px-3 py-2 text-sm text-white placeholder:text-zinc-600 focus:outline-none focus:border-red-600"
+            />
+            <p className="text-xs text-zinc-600">
+              Una línea por franja. Se muestra en la tablet de la entrada.
+            </p>
+          </div>
 
           {msg && (
             <p

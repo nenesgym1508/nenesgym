@@ -39,6 +39,7 @@ export async function updateGymSettingsAction(input: {
   nequiTitular?: string
   daviplataNumber?: string
   davaplataTitular?: string
+  horario?: string
 }) {
   const ctx = await requireAdmin()
   if ("error" in ctx) return { error: ctx.error }
@@ -56,6 +57,11 @@ export async function updateGymSettingsAction(input: {
   if (input.nequiTitular !== undefined) updatePayload.nequi_titular = input.nequiTitular.trim() || null
   if (input.daviplataNumber !== undefined) updatePayload.daviplata_number = input.daviplataNumber.trim() || null
   if (input.davaplataTitular !== undefined) updatePayload.daviplata_titular = input.davaplataTitular.trim() || null
+  if (input.horario !== undefined) {
+    const horario = input.horario.replace(/\r/g, "").trim()
+    if (horario.length > 300) return { error: "El horario es muy largo (máximo 300 caracteres)." }
+    updatePayload.horario = horario || null
+  }
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const { error } = await (adminClient as any)
