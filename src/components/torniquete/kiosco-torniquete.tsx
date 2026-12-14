@@ -279,6 +279,21 @@ export function KioscoTorniquete() {
               <KeyRound className="size-6" /> ¿Sin celular? Entra con tu PIN
             </button>
           )}
+          {!modoManual && (
+            <button
+              onClick={(e) => {
+                e.stopPropagation()
+                activarSonidoYPantalla()
+                setPin("")
+                setOlvidoPin(true)
+                setPinAbierto(true)
+                tocarTeclado()
+              }}
+              className="text-lg font-semibold text-zinc-400 underline underline-offset-4 hover:text-white"
+            >
+              ¿Olvidaste tu PIN?
+            </button>
+          )}
         </section>
 
       </div>
