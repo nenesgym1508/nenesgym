@@ -7,7 +7,7 @@ import { ROUTES } from "@/constants/routes"
 import { createAdminClient } from "@/lib/supabase/admin"
 import { requireAdmin } from "@/lib/auth/require-admin"
 import { authorizeKiosk, authorizeKioskAsAdmin } from "@/lib/torniquete/kiosk-auth"
-import { torniqueteConfig } from "@/lib/torniquete/config"
+import { getKioskCode, KIOSK_CODE_TAG } from "@/lib/torniquete/kiosk-code"
 import { abrirTorniquete } from "@/lib/torniquete/shelly"
 
 /** Autoriza esta tablet como lector de la entrada (una sola vez). */
@@ -16,7 +16,7 @@ export async function activarKioscoAction(
   formData: FormData
 ): Promise<{ error?: string; ok?: boolean }> {
   const code = String(formData.get("code") ?? "")
-  if (!torniqueteConfig().kioskCode) {
+  if (!(await getKioskCode())) {
     return { error: "Falta configurar TORNIQUETE_KIOSK_CODE en el servidor." }
   }
   const ok = await authorizeKiosk(code)
@@ -69,5 +69,27 @@ export async function cambiarModoIngresoAction(modo: "manual" | "qr"): Promise<{
   revalidatePath(ROUTES.ADMIN_DASHBOARD)
   revalidatePath(ROUTES.CLIENTE_DASHBOARD)
   revalidatePath(ROUTES.CLIENTE_ASISTENCIA)
+  return { ok: true }
+}
+
+/** Código de la tablet del torniquete (solo el admin lo ve y lo cambia). */
+export async function cambiarCodigoTabletAction(codigo: string): Promise<{ ok: true } | { error: string }> {
+  const guard = await requireAdmin()
+  if ("error" in guard) return { error: guard.error ?? "Sin permisos" }
+  const limpio = String(codigo ?? "").trim()
+  if (!/^\d{6}$/.test(limpio)) return { error: "El código debe tener 6 números." }
+  if (/^(\d)\1{5}$/.test(limpio) || "0123456789".includes(limpio) || "9876543210".includes(limpio)) {
+    return { error: "Usa un código menos obvio (nada de 111111 o 123456)." }
+  }
+
+  const { error } = await createAdminClient()
+    .from("gym_kiosk")
+    .upsert({ gym_id: GYM_ID, code: limpio, updated_at: new Date().toISOString() })
+  if (error) {
+    console.error("[torniquete] código tablet:", error)
+    return { error: "No se pudo cambiar el código." }
+  }
+  updateTag(KIOSK_CODE_TAG)
+  revalidatePath(ROUTES.ADMIN_MAS)
   return { ok: true }
 }

@@ -22,6 +22,7 @@
   - Botón **Encargado** en la tablet: abre con el código de la tablet, primero por red local (sirve para probar) y si no por internet (`/api/torniquete/encargado`).
 - Sin internet el QR no funciona (lo firma el servidor): la pantalla pide el PIN.
 - **Admin → Más → "Torniquete de la entrada"**: interruptor Manual/QR y botón "Abrir pantalla de la tablet" (antes solo en Ingresos hoy).
+- **Código de la tablet editable (051)**: tabla `gym_kiosk` (RLS sin políticas, solo servidor). El admin lo ve (ojo) y lo cambia en Más → Torniquete. Si no hay fila, se usa `TORNIQUETE_KIOSK_CODE` de Vercel. Cambiarlo desactiva las tablets hasta escribir el nuevo.
 - No hace falta APK: la pantalla se abre en Chrome (nenesgym.com/torniquete) y se puede "Agregar a la pantalla de inicio".
 
 ### ⚠️ Pendiente en el gym

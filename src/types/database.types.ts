@@ -1153,6 +1153,32 @@ export type Database = {
         Update: { client_id?: string; created_at?: string; id?: string; ok?: boolean }
         Relationships: []
       }
+      gym_kiosk: {
+        Row: {
+          code: string
+          gym_id: string
+          updated_at: string
+        }
+        Insert: {
+          code: string
+          gym_id: string
+          updated_at?: string
+        }
+        Update: {
+          code?: string
+          gym_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "gym_kiosk_gym_id_fkey"
+            columns: ["gym_id"]
+            isOneToOne: true
+            referencedRelation: "gyms"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       turnstile_events: {
         Row: {
           client_id: string | null

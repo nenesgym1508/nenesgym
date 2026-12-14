@@ -2,7 +2,7 @@ import { NextResponse } from "next/server"
 import { timingSafeEqual } from "node:crypto"
 import { createAdminClient } from "@/lib/supabase/admin"
 import { isKioskAuthorized } from "@/lib/torniquete/kiosk-auth"
-import { torniqueteConfig } from "@/lib/torniquete/config"
+import { getKioskCode } from "@/lib/torniquete/kiosk-code"
 import { abrirTorniquete } from "@/lib/torniquete/shelly"
 import { GYM_ID } from "@/constants/plans"
 
@@ -41,7 +41,7 @@ export async function POST(request: Request) {
   } catch {
     // cuerpo inválido
   }
-  const { kioskCode } = torniqueteConfig()
+  const kioskCode = await getKioskCode()
   if (!kioskCode || !iguales(codigo, kioskCode)) {
     await admin.from("turnstile_events").insert({ gym_id: GYM_ID, source: "admin", result: "BAD_CODE", opened: false })
     return NextResponse.json({ ok: false, error: "BAD_CODE" })

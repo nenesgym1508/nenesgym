@@ -2,7 +2,7 @@ import { NextResponse } from "next/server"
 import { createHash, randomBytes } from "node:crypto"
 import { createAdminClient } from "@/lib/supabase/admin"
 import { isKioskAuthorized } from "@/lib/torniquete/kiosk-auth"
-import { torniqueteConfig } from "@/lib/torniquete/config"
+import { getKioskCode } from "@/lib/torniquete/kiosk-code"
 import { ipLocalDelShelly } from "@/lib/torniquete/shelly"
 import { primerNombre } from "@/lib/torniquete/ingreso"
 import { fechaYSesion, OFFLINE_VERSION, type CopiaOffline, type MiembroOffline } from "@/lib/torniquete/offline-reglas"
@@ -28,7 +28,7 @@ export async function GET() {
   if ((await getEntryMode()) !== "qr") {
     return NextResponse.json({ error: "MANUAL_MODE" }, { status: 409, headers: sinCache })
   }
-  const { kioskCode } = torniqueteConfig()
+  const kioskCode = await getKioskCode()
   if (!kioskCode) return NextResponse.json({ error: "CONFIG" }, { status: 503, headers: sinCache })
 
   const admin = createAdminClient()

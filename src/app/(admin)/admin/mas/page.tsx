@@ -2,6 +2,8 @@ import Link from "next/link"
 import { redirect } from "next/navigation"
 import { LogOut, ClipboardList, MonitorSmartphone } from "lucide-react"
 import { ModoIngresoSwitch } from "@/components/admin/modo-ingreso-switch"
+import { CodigoTablet } from "@/components/admin/codigo-tablet"
+import { getKioskCode } from "@/lib/torniquete/kiosk-code"
 import { getAuthenticatedSession } from "@/lib/auth/session"
 import { getGymSettings, getAdminPlans } from "@/services/gym.service"
 import { logoutAction, currentUserHasPasswordAction } from "@/actions/auth.actions"
@@ -27,10 +29,11 @@ export default async function AdminMasPage({
   const { user, profile } = session
   if (profile?.role !== "admin") redirect(ROUTES.CLIENTE_DASHBOARD)
 
-  const [gym, plans, passwordState] = await Promise.all([
+  const [gym, plans, passwordState, codigoTablet] = await Promise.all([
     getGymSettings(),
     getAdminPlans(),
     currentUserHasPasswordAction(),
+    getKioskCode(),
   ])
 
   const sp = await searchParams
@@ -86,6 +89,7 @@ export default async function AdminMasPage({
                   <span className="text-xs text-zinc-400">Ábrelo en la tablet de la entrada: queda como pantalla del torniquete</span>
                 </div>
               </Link>
+              <CodigoTablet codigoInicial={codigoTablet ?? null} />
             </div>
 
             <GymSettingsForm

@@ -1,7 +1,7 @@
 import "server-only"
 import { createHash, timingSafeEqual } from "node:crypto"
 import { cookies } from "next/headers"
-import { torniqueteConfig } from "./config"
+import { getKioskCode } from "./kiosk-code"
 
 /**
  * La tablet de la entrada no inicia sesión con ninguna cuenta: si quedara con
@@ -23,7 +23,7 @@ function iguales(a: string, b: string) {
 }
 
 export async function isKioskAuthorized(): Promise<boolean> {
-  const { kioskCode } = torniqueteConfig()
+  const kioskCode = await getKioskCode()
   if (!kioskCode) return false
   const value = (await cookies()).get(KIOSK_COOKIE)?.value
   return !!value && iguales(value, huella(kioskCode))
@@ -31,7 +31,7 @@ export async function isKioskAuthorized(): Promise<boolean> {
 
 /** Solo en Server Actions o Route Handlers (escribe cookie). */
 export async function authorizeKiosk(code: string): Promise<boolean> {
-  const { kioskCode } = torniqueteConfig()
+  const kioskCode = await getKioskCode()
   if (!kioskCode || !iguales(code.trim(), kioskCode)) return false
   await ponerCookie(kioskCode)
   return true
@@ -42,7 +42,7 @@ export async function authorizeKiosk(code: string): Promise<boolean> {
  * Quien llama DEBE haber verificado el rol antes.
  */
 export async function authorizeKioskAsAdmin(): Promise<boolean> {
-  const { kioskCode } = torniqueteConfig()
+  const kioskCode = await getKioskCode()
   if (!kioskCode) return false
   await ponerCookie(kioskCode)
   return true
