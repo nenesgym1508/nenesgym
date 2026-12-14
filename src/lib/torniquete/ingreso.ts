@@ -23,6 +23,15 @@ interface CheckInRpc {
 
 const RE_INGRESO = new Set(["ALREADY_THIS_SESSION", "MAX_DAILY_EXCEEDED"])
 
+/** Sin plan vigente: se le dice qué hacer, no solo que no puede entrar. */
+const SIN_PLAN: Record<string, string> = {
+  NO_MEMBERSHIP: "No tienes un plan activo.",
+  EXPIRED: "Tu plan está vencido.",
+  NO_DAYS: "Ya usaste todos los días de tu plan.",
+  CANCELLED: "Tu plan fue cancelado.",
+}
+const QUE_HACER = "Activa uno desde la app en tu celular o habla con el encargado."
+
 export function primerNombre(nombre: string | null | undefined) {
   return (nombre ?? "").trim().split(/\s+/)[0] || "Socio"
 }
@@ -119,7 +128,9 @@ export async function procesarIngreso(clientId: string, fuente: "qr" | "pin" = "
       ok: false,
       codigo: rpc.code ?? "REJECTED",
       titulo: `${nombre}, no puedes entrar`,
-      mensaje: rpc.message ?? "Acércate a recepción.",
+      mensaje: rpc.code && SIN_PLAN[rpc.code]
+        ? `${SIN_PLAN[rpc.code]} ${QUE_HACER}`
+        : (rpc.message ?? "Acércate a recepción."),
       nombre,
     }
   }

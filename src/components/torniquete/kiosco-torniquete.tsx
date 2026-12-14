@@ -17,10 +17,10 @@ const RESULTADO_MS = 4_000
 type Evento = { id: string; result: string; opened: boolean; created_at: string; nombre: string | null }
 
 const RECHAZOS: Record<string, string> = {
-  EXPIRED: "Tu plan está vencido",
-  NO_DAYS: "No te quedan días en tu plan",
-  NO_MEMBERSHIP: "No tienes un plan activo",
-  CANCELLED: "Tu plan fue cancelado",
+  EXPIRED: "Tu plan está vencido. Activa uno desde la app en tu celular o habla con el encargado.",
+  NO_DAYS: "Ya usaste todos los días de tu plan. Activa uno desde la app en tu celular o habla con el encargado.",
+  NO_MEMBERSHIP: "No tienes un plan activo. Activa uno desde la app en tu celular o habla con el encargado.",
+  CANCELLED: "Tu plan fue cancelado. Activa uno desde la app en tu celular o habla con el encargado.",
   REENTRY_TOO_SOON: "Ya entraste hace un momento",
   DEVICE_ERROR: "El torniquete no respondió. Avisa en recepción",
   NOT_A_MEMBER: "No estás registrado como socio",
@@ -44,6 +44,8 @@ export function KioscoTorniquete() {
   const [svg, setSvg] = useState<string | null>(null)
   const [sinConexion, setSinConexion] = useState(false)
   const [modoManual, setModoManual] = useState(false)
+  const [webSvg, setWebSvg] = useState<string | null>(null)
+  const [webHost, setWebHost] = useState("nenesgym.com")
   const [hora, setHora] = useState("")
   const [resultado, setResultado] = useState<{ ok: boolean; titulo: string; mensaje: string } | null>(null)
   const [pinAbierto, setPinAbierto] = useState(false)
@@ -189,6 +191,17 @@ export function KioscoTorniquete() {
     }
   }, [cargarQr, revisarEventos])
 
+  // QR fijo de la página web (el mismo dominio donde está abierta la tablet).
+  useEffect(() => {
+    const origen = window.location.origin
+    QRCode.toString(origen, { type: "svg", errorCorrectionLevel: "M", margin: 2 })
+      .then((s) => {
+        setWebSvg(s)
+        setWebHost(window.location.host.replace(/^www\./, ""))
+      })
+      .catch(() => {})
+  }, [])
+
   // Pantalla siempre encendida.
   useEffect(() => {
     let lock: { release: () => Promise<void> } | null = null
@@ -220,60 +233,87 @@ export function KioscoTorniquete() {
   return (
     <main
       onClick={activarSonidoYPantalla}
-      className="fixed inset-0 bg-zinc-950 text-white select-none overflow-hidden flex flex-col"
+      className="fixed inset-0 bg-zinc-950 text-white select-none overflow-hidden flex flex-col bg-[radial-gradient(ellipse_at_top,rgba(220,38,38,0.18),transparent_60%)]"
     >
-      <div className="flex items-center justify-between px-6 py-4">
-        <p className="font-bebas text-3xl tracking-wide">NENE&apos;S GYM</p>
+      {/* Encabezado */}
+      <header className="flex items-center justify-between px-6 py-4 border-b border-white/5">
+        <div className="flex items-center gap-3">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/logo-v3.webp" alt="" className="h-10 w-auto" />
+          <p className="font-bebas text-3xl tracking-wide">NENE&apos;S GYM</p>
+        </div>
         <div className="flex items-center gap-4">
           {sinConexion && <WifiOff className="size-6 text-red-500" aria-label="Sin conexión" />}
-          <p className="text-xl tabular-nums text-zinc-300">{hora}</p>
+          <p className="text-2xl tabular-nums text-zinc-300">{hora}</p>
           <button aria-label="Pantalla completa" className="p-2 rounded-full bg-white/10">
             <Maximize className="size-5" />
           </button>
         </div>
-      </div>
+      </header>
 
-      <div className="flex-1 flex flex-col items-center justify-center gap-6 px-6 pb-8">
-        <p className="font-bebas text-5xl md:text-6xl tracking-wide uppercase text-center leading-none">
-          Escanea para entrar
-        </p>
-        {modoManual ? (
-          <div className="w-full max-w-[min(70vw,58vh)] aspect-square rounded-3xl border-2 border-dashed border-zinc-700 flex items-center justify-center p-8 text-center">
-            <p className="text-xl text-zinc-400">
-              El ingreso con QR está desactivado. Actívalo en el panel del admin → Ingresos → Modo de ingreso.
+      <div className="flex-1 min-h-0 flex flex-col landscape:flex-row gap-5 p-5">
+        {/* Entrada: QR + PIN */}
+        <section className="flex-1 min-h-0 flex flex-col items-center justify-center gap-4 rounded-3xl border-2 border-red-600/60 bg-zinc-900/60 px-6 py-5 shadow-[0_0_40px_rgba(220,38,38,0.15)]">
+          <div className="text-center">
+            <p className="font-bebas text-5xl md:text-6xl tracking-wide uppercase leading-none">Escanea para entrar</p>
+            <p className="mt-1 text-base md:text-lg text-zinc-400">
+              App Nenes Gym → <b className="text-zinc-200">Entrada</b> → <b className="text-zinc-200">Escanear</b>
             </p>
           </div>
-        ) : (
-        <div className="w-full max-w-[min(70vw,58vh)] aspect-square rounded-3xl bg-white p-4 shadow-2xl">
-          {svg ? (
-            <div className="size-full [&>svg]:size-full" dangerouslySetInnerHTML={{ __html: svg }} />
+          {modoManual ? (
+            <div className="w-full max-w-[min(78vw,46vh)] landscape:max-w-[min(40vw,52vh)] aspect-square rounded-3xl border-2 border-dashed border-zinc-700 flex items-center justify-center p-8 text-center">
+              <p className="text-xl text-zinc-400">
+                El ingreso con QR está desactivado. Actívalo en el panel del admin → Ingresos → Modo de ingreso.
+              </p>
+            </div>
           ) : (
-            <div className="size-full animate-pulse rounded-2xl bg-zinc-200" />
+            <div className="w-full max-w-[min(78vw,46vh)] landscape:max-w-[min(40vw,52vh)] aspect-square rounded-3xl bg-white p-4 shadow-2xl">
+              {svg ? (
+                <div className="size-full [&>svg]:size-full" dangerouslySetInnerHTML={{ __html: svg }} />
+              ) : (
+                <div className="size-full animate-pulse rounded-2xl bg-zinc-200" />
+              )}
+            </div>
           )}
-        </div>
-        )}
-        <p className="text-lg md:text-xl text-zinc-300 text-center">
-          Abre la app Nenes Gym → <b>Entrada</b> → <b>Escanear</b>
-          <span className="block text-sm text-zinc-500 mt-1">o apunta la cámara de tu celular al código</span>
-        </p>
-        {!modoManual && (
-          <button
-            onClick={(e) => {
-              e.stopPropagation()
-              activarSonidoYPantalla()
-              setPin("")
-              setPinAbierto(true)
-              tocarTeclado()
-            }}
-            className="flex items-center gap-3 rounded-2xl border-2 border-zinc-600 px-8 py-4 text-xl font-bold hover:bg-zinc-800"
-          >
-            <KeyRound className="size-6 text-red-500" /> ¿Sin celular? Entrar con PIN
-          </button>
-        )}
+          {!modoManual && (
+            <button
+              onClick={(e) => {
+                e.stopPropagation()
+                activarSonidoYPantalla()
+                setPin("")
+                setPinAbierto(true)
+                tocarTeclado()
+              }}
+              className="flex items-center gap-3 rounded-2xl bg-red-600 hover:bg-red-700 px-8 py-4 text-xl font-bold shadow-lg shadow-red-600/30"
+            >
+              <KeyRound className="size-6" /> ¿Sin celular? Entra con tu PIN
+            </button>
+          )}
+        </section>
+
+        {/* Web: para quien aún no tiene la app o quiere ver planes */}
+        <aside className="shrink-0 landscape:w-[30%] flex landscape:flex-col items-center justify-center gap-5 rounded-3xl border border-white/10 bg-zinc-900/40 px-6 py-5 text-left landscape:text-center">
+          <div className="shrink-0 w-32 landscape:w-full landscape:max-w-[min(22vw,30vh)] aspect-square rounded-2xl bg-white p-2.5">
+            {webSvg ? (
+              <div className="size-full [&>svg]:size-full" dangerouslySetInnerHTML={{ __html: webSvg }} />
+            ) : (
+              <div className="size-full animate-pulse rounded-xl bg-zinc-200" />
+            )}
+          </div>
+          <div className="min-w-0">
+            <p className="font-bebas text-3xl md:text-4xl tracking-wide uppercase leading-none">¿Aún no eres socio?</p>
+            <p className="mt-2 text-base md:text-lg text-zinc-300">
+              Escanea para ver los planes, registrarte y pagar desde tu celular.
+            </p>
+            <p className="mt-3 inline-block rounded-xl bg-red-600/15 border border-red-600/40 px-4 py-2 font-bold text-xl md:text-2xl text-red-400 tracking-wide">
+              {webHost}
+            </p>
+          </div>
+        </aside>
       </div>
 
       {pinAbierto && (
-        <div className="absolute inset-0 bg-zinc-950 flex flex-col items-center justify-center gap-6 px-6" onClick={(e) => e.stopPropagation()}>
+        <div className="absolute inset-0 bg-zinc-950 bg-[radial-gradient(ellipse_at_top,rgba(220,38,38,0.18),transparent_60%)] flex flex-col items-center justify-center gap-6 px-6" onClick={(e) => e.stopPropagation()}>
           <button
             onClick={() => { setPinAbierto(false); setPin("") }}
             aria-label="Cerrar"
@@ -281,12 +321,13 @@ export function KioscoTorniquete() {
           >
             <X className="size-6" />
           </button>
+          <KeyRound className="size-12 text-red-500" />
           <p className="font-bebas text-5xl tracking-wide uppercase">Escribe tu PIN</p>
           <div className="flex gap-3" aria-live="polite">
             {Array.from({ length: 6 }).map((_, i) => (
               <span
                 key={i}
-                className={`size-6 rounded-full border-2 ${i < pin.length ? "bg-white border-white" : "border-zinc-500"}`}
+                className={`size-6 rounded-full border-2 ${i < pin.length ? "bg-red-600 border-red-600" : "border-zinc-600"}`}
               />
             ))}
           </div>
@@ -295,12 +336,12 @@ export function KioscoTorniquete() {
           ) : (
             <div className="grid grid-cols-3 gap-4">
               {["1", "2", "3", "4", "5", "6", "7", "8", "9"].map((d) => (
-                <button key={d} onClick={() => teclear(d)} className="size-24 rounded-full bg-zinc-800 active:bg-zinc-600 text-4xl font-bold">
+                <button key={d} onClick={() => teclear(d)} className="size-24 rounded-full bg-zinc-900 border border-zinc-700 active:bg-red-600 active:border-red-600 text-4xl font-bold">
                   {d}
                 </button>
               ))}
               <span />
-              <button onClick={() => teclear("0")} className="size-24 rounded-full bg-zinc-800 active:bg-zinc-600 text-4xl font-bold">0</button>
+              <button onClick={() => teclear("0")} className="size-24 rounded-full bg-zinc-900 border border-zinc-700 active:bg-red-600 active:border-red-600 text-4xl font-bold">0</button>
               <button
                 onClick={() => { tocarTeclado(); setPin((p) => p.slice(0, -1)) }}
                 aria-label="Borrar"
@@ -316,13 +357,16 @@ export function KioscoTorniquete() {
 
       {resultado && (
         <div
-          className={`absolute inset-0 flex flex-col items-center justify-center gap-6 px-8 text-center ${
-            resultado.ok ? "bg-green-600" : "bg-red-700"
+          className={`absolute inset-0 flex flex-col items-center justify-center gap-6 px-8 text-center bg-gradient-to-b ${
+            resultado.ok ? "from-green-600 via-green-800 to-zinc-950" : "from-red-600 via-red-900 to-zinc-950"
           }`}
         >
-          {resultado.ok ? <CheckCircle2 className="size-40" /> : <XCircle className="size-40" />}
-          <p className="font-bebas text-6xl md:text-7xl tracking-wide uppercase leading-none">{resultado.titulo}</p>
-          <p className="text-2xl md:text-3xl max-w-2xl">{resultado.mensaje}</p>
+          <p className="absolute top-6 font-bebas text-3xl tracking-[0.2em] text-white/80">NENE&apos;S GYM</p>
+          <div className="flex size-44 items-center justify-center rounded-full bg-white/15 ring-8 ring-white/10">
+            {resultado.ok ? <CheckCircle2 className="size-32" /> : <XCircle className="size-32" />}
+          </div>
+          <p className="font-bebas text-6xl md:text-7xl tracking-wide uppercase leading-none drop-shadow">{resultado.titulo}</p>
+          <p className="text-2xl md:text-3xl max-w-2xl text-white/90">{resultado.mensaje}</p>
         </div>
       )}
     </main>
