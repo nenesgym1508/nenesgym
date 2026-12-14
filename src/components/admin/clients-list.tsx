@@ -45,6 +45,8 @@ interface ClientsListProps {
   pageSize: number
   search: string
   status: StatusFilter
+  /** Cuántos hay en cada pestaña (sin contar la búsqueda). */
+  conteos?: Record<StatusFilter, number> | null
 }
 
 const TABS: { key: StatusFilter; label: string }[] = [
@@ -53,7 +55,7 @@ const TABS: { key: StatusFilter; label: string }[] = [
   { key: "sin_membresia", label: "Sin membresía" },
 ]
 
-export function ClientsList({ clients, plans, total, page, pageSize, search, status }: ClientsListProps) {
+export function ClientsList({ clients, plans, total, page, pageSize, search, status, conteos }: ClientsListProps) {
   const router = useRouter()
   const pathname = usePathname()
   const searchParams = useSearchParams()
@@ -150,7 +152,12 @@ export function ClientsList({ clients, plans, total, page, pageSize, search, sta
                 : "text-zinc-400 hover:text-white"
             }`}
           >
-            {t.label}
+            <span className="block leading-tight">{t.label}</span>
+            {conteos && (
+              <span className={`block font-bebas text-2xl leading-none mt-0.5 ${status === t.key ? "text-white" : "text-zinc-500"}`}>
+                {conteos[t.key]}
+              </span>
+            )}
           </button>
         ))}
       </div>

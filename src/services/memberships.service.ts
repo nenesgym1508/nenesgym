@@ -117,6 +117,33 @@ export async function searchAdminClients(
   return { rows: await conPines(rows), total, page, pageSize }
 }
 
+/**
+ * Cuántos clientes hay en cada pestaña (sin búsqueda): Todos / Activos /
+ * Sin membresía. Usa la misma RPC del listado con 1 fila, así los números
+ * siempre coinciden con lo que muestra cada pestaña.
+ */
+export async function countAdminClientsByStatus(): Promise<Record<ClientStatusFilter, number> | null> {
+  const supabase = await createClient()
+  const today = todayInBogota()
+  const contar = async (status: ClientStatusFilter) => {
+    const { data, error } = await supabase.rpc("admin_search_clients", {
+      p_status: status,
+      p_today: today,
+      p_limit: 1,
+      p_offset: 0,
+    })
+    if (error) throw error
+    return Number(data?.[0]?.total_count ?? 0)
+  }
+  try {
+    const [todos, activos, sin_membresia] = await Promise.all([contar("todos"), contar("activos"), contar("sin_membresia")])
+    return { todos, activos, sin_membresia }
+  } catch (e) {
+    console.error("[clientes] conteos:", e)
+    return null
+  }
+}
+
 /** Agrega el PIN de entrada a cada fila (una consulta para toda la página). */
 async function conPines(rows: AdminClientRow[]): Promise<AdminClientRow[]> {
   if (rows.length === 0) return rows

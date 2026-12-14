@@ -1,6 +1,6 @@
 import { getAllClientDebtsAction } from "@/actions/admin.actions"
 import { requireAdminSession } from "@/lib/auth/session"
-import { searchAdminClients, type ClientStatusFilter } from "@/services/memberships.service"
+import { searchAdminClients, countAdminClientsByStatus, type ClientStatusFilter } from "@/services/memberships.service"
 import { getAvailablePlans } from "@/services/payments.service"
 import { ClientsList } from "@/components/admin/clients-list"
 import { NewClientModal } from "@/components/admin/new-client-modal"
@@ -33,10 +33,11 @@ export default async function AdminClientesPage({
   //
   // También se quitó `getGymSettings()`: era un cuarto viaje cuyo resultado no
   // se usaba en esta página.
-  const [result, plans, balances] = await Promise.all([
+  const [result, plans, balances, conteos] = await Promise.all([
     searchAdminClients({ search, status, page, pageSize: PAGE_SIZE }),
     getAvailablePlans(),
     getAllClientDebtsAction(),
+    countAdminClientsByStatus(),
   ])
   const planOptions = plans.map((p) => ({
     id: p.id,
@@ -67,6 +68,7 @@ export default async function AdminClientesPage({
           pageSize={result.pageSize}
           search={search}
           status={status}
+          conteos={conteos}
         />
       </div>
     </div>
