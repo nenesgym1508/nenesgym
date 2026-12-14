@@ -28,11 +28,13 @@ export function torniqueteConfig() {
 }
 
 /**
- * Cuánto vive el QR de la tablet. Corto: una foto deja de servir enseguida.
+ * Cuánto vive el QR de la tablet. Corto, para que una foto deje de servir
+ * pronto, pero con margen para quien lo escanea con la cámara del celular y
+ * antes tiene que iniciar sesión.
  * La tablet pide uno nuevo cada QR_REFRESH_SECONDS, así que siempre queda
  * margen para que el socio lo escanee y el celular lo mande.
  */
-export const QR_TTL_SECONDS = 30
+export const QR_TTL_SECONDS = 90
 export const QR_REFRESH_SECONDS = 10
 
 /**

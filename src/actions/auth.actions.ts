@@ -9,13 +9,17 @@ import { env } from "@/lib/env"
 import { traducirErrorAuth } from "@/lib/auth/auth-errors"
 
 /**
- * Solo se acepta volver a una invitación. Cualquier otro `next` se ignora, así
- * que esto no puede convertirse en un redirect abierto: no hay forma de colar
- * un host externo ni una ruta arbitraria.
+ * Solo se acepta volver a una invitación o a la entrada por el torniquete
+ * (escaneó el QR de la tablet con la cámara del celular sin tener la sesión
+ * abierta). Cualquier otro `next` se ignora, así que esto no puede convertirse
+ * en un redirect abierto: no hay forma de colar un host externo ni una ruta
+ * arbitraria.
  */
 function destinoSeguro(next?: string): string | null {
   if (!next) return null
-  return /^\/invitacion\/[A-Za-z0-9_-]{20,}$/.test(next) ? next : null
+  if (/^\/invitacion\/[A-Za-z0-9_-]{20,}$/.test(next)) return next
+  if (/^\/cliente\/entrar(\?t=NGK1\.[0-9]{1,12}\.[A-Za-z0-9_-]{4,32}\.[A-Za-z0-9_-]{20,100})?$/.test(next)) return next
+  return null
 }
 
 export async function loginAction(data: { email: string; password: string; next?: string }) {

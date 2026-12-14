@@ -45,6 +45,13 @@ export async function middleware(request: NextRequest) {
   if (!user && isProtectedRoute) {
     const url = request.nextUrl.clone()
     url.pathname = ROUTES.LOGIN
+    url.search = ''
+    // Escaneó el QR de la tablet con la cámara del celular sin tener la sesión
+    // abierta: después de entrar, vuelve directo a la entrada (loginAction
+    // solo acepta este destino y el de invitaciones).
+    if (pathname === '/cliente/entrar') {
+      url.searchParams.set('next', `${pathname}${request.nextUrl.search}`)
+    }
     return NextResponse.redirect(url)
   }
 
