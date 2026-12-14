@@ -1,6 +1,7 @@
 import Link from "next/link"
 import { redirect } from "next/navigation"
-import { LogOut, ClipboardList } from "lucide-react"
+import { LogOut, ClipboardList, MonitorSmartphone } from "lucide-react"
+import { ModoIngresoSwitch } from "@/components/admin/modo-ingreso-switch"
 import { getAuthenticatedSession } from "@/lib/auth/session"
 import { getGymSettings, getAdminPlans } from "@/services/gym.service"
 import { logoutAction, currentUserHasPasswordAction } from "@/actions/auth.actions"
@@ -70,6 +71,23 @@ export default async function AdminMasPage({
 
         {activeTab === "gym" && (
           <div className="space-y-6 animate-in fade-in slide-in-from-bottom-2 duration-300">
+            <div className="space-y-3">
+              <h3 className="text-xs font-semibold uppercase tracking-widest text-zinc-500">
+                Torniquete de la entrada
+              </h3>
+              <ModoIngresoSwitch modoInicial={gym?.entry_mode === "qr" ? "qr" : "manual"} />
+              <Link
+                href="/torniquete"
+                className="flex items-center gap-3 rounded-xl border border-red-600/40 bg-red-600/10 px-4 py-3 hover:bg-red-600/20 transition-colors"
+              >
+                <MonitorSmartphone className="size-5 text-red-500 shrink-0" />
+                <div className="flex flex-col">
+                  <span className="text-sm font-semibold text-zinc-100">Abrir pantalla de la tablet</span>
+                  <span className="text-xs text-zinc-400">Ábrelo en la tablet de la entrada: queda como pantalla del torniquete</span>
+                </div>
+              </Link>
+            </div>
+
             <GymSettingsForm
               initialName={gym?.name ?? "NENE'S GYM"}
               initialGraceDays={gym?.grace_days ?? GRACE_DAYS_DEFAULT}

@@ -65,6 +65,7 @@ export async function cambiarModoIngresoAction(modo: "manual" | "qr"): Promise<{
   }
   updateTag("gym")
   revalidatePath(ROUTES.ADMIN_ASISTENCIAS)
+  revalidatePath(ROUTES.ADMIN_MAS)
   revalidatePath(ROUTES.ADMIN_DASHBOARD)
   revalidatePath(ROUTES.CLIENTE_DASHBOARD)
   revalidatePath(ROUTES.CLIENTE_ASISTENCIA)
