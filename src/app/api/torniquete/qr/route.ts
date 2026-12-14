@@ -1,0 +1,23 @@
+import { NextResponse } from "next/server"
+import { isKioskAuthorized } from "@/lib/torniquete/kiosk-auth"
+import { torniqueteConfig } from "@/lib/torniquete/config"
+import { createKioskToken } from "@/lib/torniquete/qr-token"
+
+export const dynamic = "force-dynamic"
+
+/**
+ * QR que muestra la tablet. Lleva una URL de la app, así funciona tanto con el
+ * lector de la app como con la cámara normal del celular.
+ */
+export async function GET(request: Request) {
+  if (!(await isKioskAuthorized())) {
+    return NextResponse.json({ error: "KIOSK" }, { status: 401, headers: { "Cache-Control": "no-store" } })
+  }
+  const { qrSecret } = torniqueteConfig()
+  if (!qrSecret) {
+    return NextResponse.json({ error: "CONFIG" }, { status: 503, headers: { "Cache-Control": "no-store" } })
+  }
+  const { token, expiresAt } = createKioskToken(qrSecret)
+  const url = `${new URL(request.url).origin}/cliente/entrar?t=${encodeURIComponent(token)}`
+  return NextResponse.json({ url, expiresAt }, { headers: { "Cache-Control": "no-store" } })
+}

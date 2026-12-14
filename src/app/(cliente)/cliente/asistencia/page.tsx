@@ -7,7 +7,7 @@ import { getActiveMembership, computeEffectiveStatus } from "@/services/membersh
 import { PageHeader } from "@/components/layout/page-header"
 import { Card } from "@/components/ui/card"
 import { ClientCheckInButton } from "@/components/asistencia/client-checkin-button"
-import { QrEntradaCard } from "@/components/asistencia/qr-entrada-card"
+import { BotonEscanearEntrada } from "@/components/torniquete/boton-escanear-entrada"
 import {
   formatDate,
   formatDatetime,
@@ -93,7 +93,7 @@ export default async function ClienteAsistenciaPage() {
               </p>
             </Card>
 
-            <QrEntradaCard />
+            <BotonEscanearEntrada />
 
             <ClientCheckInButton
               alreadyToday={alreadyToday}

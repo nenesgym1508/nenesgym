@@ -12,6 +12,7 @@ import { Card } from "@/components/ui/card"
 import { DashboardCalendar } from "@/components/cliente/dashboard-calendar"
 import { MembershipSummaryCard } from "@/components/cliente/membership-summary-card"
 import { TodayStatusCard } from "@/components/cliente/today-status-card"
+import { BotonEscanearEntrada } from "@/components/torniquete/boton-escanear-entrada"
 import { TodayRoutineCard } from "@/components/cliente/today-routine-card"
 import { QuickProgressCard } from "@/components/cliente/quick-progress-card"
 import { WorkoutStreakCard } from "@/components/cliente/workout-streak-card"
@@ -166,6 +167,7 @@ export default async function ClienteDashboardPage() {
 
             {/* 3+4. CTA + Estado del día — bloque unificado */}
             <div className="flex flex-col gap-1">
+              {!bothSessionsDone && <BotonEscanearEntrada />}
               {bothSessionsDone && (
                 <div className="flex items-center gap-3 rounded-2xl border border-green-700/40 bg-zinc-900 px-4 py-3.5">
                   <div className="flex size-10 items-center justify-center rounded-xl bg-green-500/15">

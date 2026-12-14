@@ -28,11 +28,21 @@
 - **Admin `/admin/asistencias`**: botón «Abrir torniquete» y lista «Torniquete hoy».
 - Variables nuevas en `.env.example`: `TORNIQUETE_QR_SECRET`, `TORNIQUETE_KIOSK_CODE`, `SHELLY_CLOUD_SERVER`, `SHELLY_AUTH_KEY`, `SHELLY_DEVICE_ID`.
 
+### 🔄 Cambio de flujo (mismo día): el QR lo muestra la tablet
+
+El dueño prefiere que **la tablet muestre el QR y el socio lo escanee** con su celular:
+- `/torniquete` muestra un QR firmado (`NGK1…`, vence a los 30 s, se renueva cada 10 s y tras cada uso) con la URL `/cliente/entrar?t=…`.
+- El socio escanea desde **Entrada → Escanear para entrar** (lector en la app, `components/torniquete/escanear-entrada.tsx`) o con la cámara normal (abre esa URL). `POST /api/torniquete/ingreso` usa **la sesión del socio**; el QR solo prueba que está frente al torniquete. Lógica en `lib/torniquete/ingreso.ts`.
+- La tablet consulta `GET /api/torniquete/eventos` cada 1,5 s y muestra «¡Bienvenido, Juan!» o el motivo del rechazo.
+- Botón «Escanear para entrar» en el Inicio y en Entrada del socio. Se retiró el QR del socio (`qr-entrada-card`).
+- Admin: `/torniquete` con sesión de admin se activa sin código; «Abrir torniquete» también en el Inicio.
+- Huella: la Galaxy Tab A11 no sirve (sin lector y la web no identifica huellas de terceros). Haría falta un terminal tipo ZKTeco con API; queda como idea.
+
 ### ⏭️ Pendiente
 
-1. **Aplicar la migración 046** en Supabase (y la 045 si sigue sin aplicar).
-2. Poner las 5 variables en Vercel y volver a desplegar.
-3. En la tablet: abrir `/torniquete` en Chrome, activar con el código, permitir cámara.
+1. ~~Migraciones 045/046~~ y ~~variables en Vercel~~: hechas el 2026-12-14.
+2. Probar en el gimnasio con la tablet.
+3. En la tablet: abrir `/torniquete` en Chrome con la sesión del admin (o el código del kiosco) y luego cerrar la sesión del admin.
 4. Opcional: subir el tiempo de apertura con los DIP (tabla en la pág. 15 del manual).
 
 ---

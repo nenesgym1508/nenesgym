@@ -1,68 +1,60 @@
 "use client"
 
 import { useCallback, useEffect, useRef, useState } from "react"
-import jsQR from "jsqr"
-import { CheckCircle2, XCircle, QrCode, SwitchCamera, Maximize } from "lucide-react"
-import type { IngresoRespuesta } from "@/app/api/torniquete/ingreso/route"
+import QRCode from "qrcode"
+import { CheckCircle2, XCircle, Maximize, WifiOff } from "lucide-react"
 
 /**
- * Lector de la entrada para la tablet. Mira con la cámara frontal, lee el QR
- * del socio y se lo manda al servidor, que decide si abre el torniquete.
- *
- * - BarcodeDetector (Chrome en Android) cuando existe; si no, jsQR sobre un canvas.
- * - Pide al sistema que no apague la pantalla (Wake Lock) mientras está abierta.
- * - Arranca con un toque: el navegador solo deja usar cámara, sonido y pantalla
- *   completa después de que alguien toque la pantalla.
+ * Pantalla de la tablet de la entrada: muestra un QR que cambia cada pocos
+ * segundos. El socio lo escanea con su celular; el servidor revisa SU plan y
+ * abre el torniquete. La tablet consulta qué pasó y lo muestra en grande.
  */
 
-type Estado =
-  | { tipo: "inicio" }
-  | { tipo: "escaneando" }
-  | { tipo: "procesando" }
-  | { tipo: "resultado"; r: IngresoRespuesta }
-  | { tipo: "sin-camara"; mensaje: string }
+const QR_CADA_MS = 10_000
+const EVENTOS_CADA_MS = 1_500
+const RESULTADO_MS = 4_000
 
-interface DetectedBarcode { rawValue: string }
-interface BarcodeDetectorLike { detect(source: CanvasImageSource): Promise<DetectedBarcode[]> }
-declare global {
-  interface Window {
-    BarcodeDetector?: new (opts: { formats: string[] }) => BarcodeDetectorLike
+type Evento = { id: string; result: string; opened: boolean; created_at: string; nombre: string | null }
+
+const RECHAZOS: Record<string, string> = {
+  EXPIRED: "Tu plan está vencido",
+  NO_DAYS: "No te quedan días en tu plan",
+  NO_MEMBERSHIP: "No tienes un plan activo",
+  CANCELLED: "Tu plan fue cancelado",
+  REENTRY_TOO_SOON: "Ya entraste hace un momento",
+  DEVICE_ERROR: "El torniquete no respondió. Avisa en recepción",
+  NOT_A_MEMBER: "No estás registrado como socio",
+}
+
+function textoEvento(e: Evento) {
+  if (e.opened) {
+    if (!e.nombre) return { ok: true, titulo: "¡Adelante!", mensaje: "Abierto desde recepción" }
+    if (e.result === "REENTRY") return { ok: true, titulo: `¡Hola de nuevo, ${e.nombre}!`, mensaje: "Puedes pasar" }
+    return { ok: true, titulo: `¡Bienvenido, ${e.nombre}!`, mensaje: "Puedes pasar 💪" }
+  }
+  return {
+    ok: false,
+    titulo: e.nombre ? `${e.nombre}, no puedes entrar` : "No se pudo abrir",
+    mensaje: RECHAZOS[e.result] ?? "Acércate a recepción",
   }
 }
 
-const ESCANEO_MS = 250
-const RESULTADO_OK_MS = 3500
-const RESULTADO_FALLA_MS = 5000
-/** No volver a mandar el mismo código mientras siga frente a la cámara. */
-const MISMO_CODIGO_MS = 8000
-
 export function KioscoTorniquete() {
-  const videoRef = useRef<HTMLVideoElement>(null)
-  const canvasRef = useRef<HTMLCanvasElement>(null)
-  const streamRef = useRef<MediaStream | null>(null)
-  const detectorRef = useRef<BarcodeDetectorLike | null>(null)
-  const audioRef = useRef<AudioContext | null>(null)
-  const ocupadoRef = useRef(false)
-  const ultimoRef = useRef<{ token: string; at: number } | null>(null)
-  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
-
-  const [estado, setEstado] = useState<Estado>({ tipo: "inicio" })
-  const [frontal, setFrontal] = useState(true)
+  const [svg, setSvg] = useState<string | null>(null)
+  const [sinConexion, setSinConexion] = useState(false)
   const [hora, setHora] = useState("")
-
-  useEffect(() => {
-    const tick = () =>
-      setHora(new Date().toLocaleTimeString("es-CO", { hour: "numeric", minute: "2-digit", timeZone: "America/Bogota" }))
-    tick()
-    const id = setInterval(tick, 15000)
-    return () => clearInterval(id)
-  }, [])
+  const [resultado, setResultado] = useState<{ ok: boolean; titulo: string; mensaje: string } | null>(null)
+  // El reloj de la tablet puede no coincidir con el del servidor: el servidor
+  // decide la ventana (últimos segundos) y aquí solo se evitan repetidos.
+  const primeraVezRef = useRef(true)
+  const vistosRef = useRef(new Set<string>())
+  const audioRef = useRef<AudioContext | null>(null)
+  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
 
   const pitar = useCallback((ok: boolean) => {
     const ctx = audioRef.current
     if (!ctx) return
-    const notas = ok ? [880, 1320] : [300, 220]
-    notas.forEach((f, i) => {
+    ;(ok ? [880, 1320] : [300, 220]).forEach((f, i) => {
       const osc = ctx.createOscillator()
       const gain = ctx.createGain()
       osc.frequency.value = f
@@ -75,129 +67,70 @@ export function KioscoTorniquete() {
     })
   }, [])
 
-  const enviar = useCallback(async (token: string) => {
-    const ahora = Date.now()
-    const ult = ultimoRef.current
-    if (ult && ult.token === token && ahora - ult.at < MISMO_CODIGO_MS) return
-    ultimoRef.current = { token, at: ahora }
-    ocupadoRef.current = true
-    setEstado({ tipo: "procesando" })
-
-    let r: IngresoRespuesta
+  const cargarQr = useCallback(async () => {
     try {
-      const res = await fetch("/api/torniquete/ingreso", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ token }),
-        cache: "no-store",
-        // Si el internet se cae, que la pantalla no se quede en "Verificando…".
-        signal: AbortSignal.timeout(12_000),
-      })
-      r = (await res.json()) as IngresoRespuesta
+      const res = await fetch("/api/torniquete/qr", { cache: "no-store", signal: AbortSignal.timeout(8000) })
       if (res.status === 401) {
         window.location.reload()
         return
       }
+      if (!res.ok) throw new Error(String(res.status))
+      const { url } = (await res.json()) as { url: string }
+      setSvg(await QRCode.toString(url, { type: "svg", errorCorrectionLevel: "M", margin: 2 }))
+      setSinConexion(false)
     } catch {
-      r = { ok: false, codigo: "NETWORK", titulo: "Sin conexión", mensaje: "Revisa el Wi-Fi de la tablet." }
-    }
-
-    pitar(r.ok)
-    setEstado({ tipo: "resultado", r })
-    if (timerRef.current) clearTimeout(timerRef.current)
-    timerRef.current = setTimeout(() => {
-      ocupadoRef.current = false
-      setEstado({ tipo: "escaneando" })
-    }, r.ok ? RESULTADO_OK_MS : RESULTADO_FALLA_MS)
-  }, [pitar])
-
-  // Bucle de lectura
-  useEffect(() => {
-    if (estado.tipo === "inicio" || estado.tipo === "sin-camara") return
-    let vivo = true
-    const leer = async () => {
-      if (!vivo) return
-      const video = videoRef.current
-      if (!ocupadoRef.current && video && video.readyState >= 2 && video.videoWidth > 0) {
-        try {
-          let valor: string | null = null
-          if (detectorRef.current) {
-            const codes = await detectorRef.current.detect(video)
-            valor = codes[0]?.rawValue ?? null
-          } else {
-            const canvas = canvasRef.current
-            if (canvas) {
-              const w = Math.min(640, video.videoWidth)
-              const h = Math.round((video.videoHeight / video.videoWidth) * w)
-              canvas.width = w
-              canvas.height = h
-              const ctx = canvas.getContext("2d", { willReadFrequently: true })
-              if (ctx) {
-                ctx.drawImage(video, 0, 0, w, h)
-                const img = ctx.getImageData(0, 0, w, h)
-                valor = jsQR(img.data, w, h, { inversionAttempts: "dontInvert" })?.data ?? null
-              }
-            }
-          }
-          if (valor && !ocupadoRef.current) void enviar(valor)
-        } catch {
-          // un cuadro que no se pudo leer: se sigue con el siguiente
-        }
-      }
-      if (vivo) setTimeout(leer, ESCANEO_MS)
-    }
-    leer()
-    return () => { vivo = false }
-  }, [estado.tipo, enviar])
-
-  const abrirCamara = useCallback(async (usarFrontal: boolean) => {
-    streamRef.current?.getTracks().forEach((t) => t.stop())
-    try {
-      const stream = await navigator.mediaDevices.getUserMedia({
-        video: { facingMode: usarFrontal ? "user" : "environment", width: { ideal: 1280 }, height: { ideal: 720 } },
-        audio: false,
-      })
-      streamRef.current = stream
-      if (videoRef.current) {
-        videoRef.current.srcObject = stream
-        await videoRef.current.play().catch(() => {})
-      }
-      return true
-    } catch {
-      setEstado({
-        tipo: "sin-camara",
-        mensaje: "No se pudo usar la cámara. Revisa que el navegador tenga permiso de cámara para esta página.",
-      })
-      return false
+      setSinConexion(true)
     }
   }, [])
 
-  async function iniciar() {
+  const revisarEventos = useCallback(async () => {
     try {
-      audioRef.current = new AudioContext()
-    } catch {
-      audioRef.current = null
-    }
-    if (window.BarcodeDetector) {
-      try {
-        detectorRef.current = new window.BarcodeDetector({ formats: ["qr_code"] })
-      } catch {
-        detectorRef.current = null
+      const res = await fetch("/api/torniquete/eventos", {
+        cache: "no-store",
+        signal: AbortSignal.timeout(6000),
+      })
+      if (!res.ok) return
+      const { eventos } = (await res.json()) as { eventos: Evento[] }
+      const nuevos = eventos.filter((e) => !vistosRef.current.has(e.id))
+      nuevos.forEach((e) => vistosRef.current.add(e.id))
+      // Lo que ya había al abrir la pantalla no se anuncia.
+      if (primeraVezRef.current) {
+        primeraVezRef.current = false
+        return
       }
+      if (nuevos.length === 0) return
+      const ultimo = textoEvento(nuevos[nuevos.length - 1])
+      pitar(ultimo.ok)
+      setResultado(ultimo)
+      if (timerRef.current) clearTimeout(timerRef.current)
+      timerRef.current = setTimeout(() => setResultado(null), RESULTADO_MS)
+      // Un QR nuevo después de cada uso: el que se vio ya no sirve para otro.
+      cargarQr()
+    } catch {
+      // sin red: se reintenta en el siguiente ciclo
     }
-    document.documentElement.requestFullscreen?.().catch(() => {})
-    if (await abrirCamara(frontal)) setEstado({ tipo: "escaneando" })
-  }
+  }, [pitar, cargarQr])
 
-  async function cambiarCamara() {
-    const nueva = !frontal
-    setFrontal(nueva)
-    await abrirCamara(nueva)
-  }
-
-  // Pantalla siempre encendida mientras el lector está activo.
   useEffect(() => {
-    if (estado.tipo === "inicio") return
+    const primero = setTimeout(cargarQr, 0)
+    const qr = setInterval(cargarQr, QR_CADA_MS)
+    const ev = setInterval(revisarEventos, EVENTOS_CADA_MS)
+    const tick = () =>
+      setHora(new Date().toLocaleTimeString("es-CO", { hour: "numeric", minute: "2-digit", timeZone: "America/Bogota" }))
+    const primeraHora = setTimeout(tick, 0)
+    const reloj = setInterval(tick, 15_000)
+    return () => {
+      clearTimeout(primero)
+      clearTimeout(primeraHora)
+      clearInterval(qr)
+      clearInterval(ev)
+      clearInterval(reloj)
+      if (timerRef.current) clearTimeout(timerRef.current)
+    }
+  }, [cargarQr, revisarEventos])
+
+  // Pantalla siempre encendida.
+  useEffect(() => {
     let lock: { release: () => Promise<void> } | null = null
     const pedir = async () => {
       try {
@@ -214,88 +147,58 @@ export function KioscoTorniquete() {
       document.removeEventListener("visibilitychange", alVolver)
       lock?.release().catch(() => {})
     }
-  }, [estado.tipo])
-
-  useEffect(() => () => {
-    streamRef.current?.getTracks().forEach((t) => t.stop())
-    if (timerRef.current) clearTimeout(timerRef.current)
   }, [])
 
-  const res = estado.tipo === "resultado" ? estado.r : null
+  // El navegador solo deja sonar y poner pantalla completa tras un toque.
+  function activarSonidoYPantalla() {
+    if (!audioRef.current) {
+      try { audioRef.current = new AudioContext() } catch { audioRef.current = null }
+    }
+    document.documentElement.requestFullscreen?.().catch(() => {})
+  }
 
   return (
-    <main className="fixed inset-0 bg-black text-white select-none overflow-hidden">
-      <video
-        ref={videoRef}
-        playsInline
-        muted
-        className={`absolute inset-0 size-full object-cover opacity-40 ${frontal ? "-scale-x-100" : ""}`}
-      />
-      <canvas ref={canvasRef} className="hidden" />
-
-      {/* Barra superior */}
-      <div className="absolute top-0 inset-x-0 flex items-center justify-between px-6 py-4 bg-gradient-to-b from-black/80 to-transparent">
+    <main
+      onClick={activarSonidoYPantalla}
+      className="fixed inset-0 bg-zinc-950 text-white select-none overflow-hidden flex flex-col"
+    >
+      <div className="flex items-center justify-between px-6 py-4">
         <p className="font-bebas text-3xl tracking-wide">NENE&apos;S GYM</p>
         <div className="flex items-center gap-4">
+          {sinConexion && <WifiOff className="size-6 text-red-500" aria-label="Sin conexión" />}
           <p className="text-xl tabular-nums text-zinc-300">{hora}</p>
-          {estado.tipo !== "inicio" && (
-            <>
-              <button onClick={cambiarCamara} aria-label="Cambiar cámara" className="p-2 rounded-full bg-white/10">
-                <SwitchCamera className="size-5" />
-              </button>
-              <button
-                onClick={() => document.documentElement.requestFullscreen?.().catch(() => {})}
-                aria-label="Pantalla completa"
-                className="p-2 rounded-full bg-white/10"
-              >
-                <Maximize className="size-5" />
-              </button>
-            </>
-          )}
+          <button aria-label="Pantalla completa" className="p-2 rounded-full bg-white/10">
+            <Maximize className="size-5" />
+          </button>
         </div>
       </div>
 
-      {estado.tipo === "inicio" && (
-        <button onClick={iniciar} className="absolute inset-0 flex flex-col items-center justify-center gap-6 bg-zinc-950">
-          <QrCode className="size-24 text-red-500" />
-          <span className="font-bebas text-5xl tracking-wide uppercase">Toca para iniciar</span>
-          <span className="text-zinc-400">Se activará la cámara para leer los códigos de entrada.</span>
-        </button>
-      )}
-
-      {(estado.tipo === "escaneando" || estado.tipo === "procesando") && (
-        <div className="absolute inset-0 flex flex-col items-center justify-center gap-8 pointer-events-none">
-          <div className="relative size-72 rounded-3xl border-4 border-white/70">
-            <div className="absolute inset-x-6 top-1/2 h-1 -translate-y-1/2 rounded bg-red-500/80 animate-pulse" />
-          </div>
-          <div className="text-center px-6">
-            <p className="font-bebas text-5xl tracking-wide uppercase">
-              {estado.tipo === "procesando" ? "Verificando…" : "Muestra tu código de entrada"}
-            </p>
-            <p className="mt-2 text-lg text-zinc-300">
-              App Nenes Gym → <b>Entrada</b> → acerca el código a la cámara
-            </p>
-          </div>
+      <div className="flex-1 flex flex-col items-center justify-center gap-6 px-6 pb-8">
+        <p className="font-bebas text-5xl md:text-6xl tracking-wide uppercase text-center leading-none">
+          Escanea para entrar
+        </p>
+        <div className="w-full max-w-[min(70vw,58vh)] aspect-square rounded-3xl bg-white p-4 shadow-2xl">
+          {svg ? (
+            <div className="size-full [&>svg]:size-full" dangerouslySetInnerHTML={{ __html: svg }} />
+          ) : (
+            <div className="size-full animate-pulse rounded-2xl bg-zinc-200" />
+          )}
         </div>
-      )}
+        <p className="text-lg md:text-xl text-zinc-300 text-center">
+          Abre la app Nenes Gym → <b>Entrada</b> → <b>Escanear</b>
+          <span className="block text-sm text-zinc-500 mt-1">o apunta la cámara de tu celular al código</span>
+        </p>
+      </div>
 
-      {res && (
+      {resultado && (
         <div
           className={`absolute inset-0 flex flex-col items-center justify-center gap-6 px-8 text-center ${
-            res.ok ? "bg-green-600" : "bg-red-700"
+            resultado.ok ? "bg-green-600" : "bg-red-700"
           }`}
         >
-          {res.ok ? <CheckCircle2 className="size-40" /> : <XCircle className="size-40" />}
-          <p className="font-bebas text-6xl md:text-7xl tracking-wide uppercase leading-none">{res.titulo}</p>
-          <p className="text-2xl md:text-3xl max-w-2xl">{res.mensaje}</p>
-        </div>
-      )}
-
-      {estado.tipo === "sin-camara" && (
-        <div className="absolute inset-0 flex flex-col items-center justify-center gap-4 px-8 text-center bg-zinc-950">
-          <XCircle className="size-20 text-red-500" />
-          <p className="text-xl">{estado.mensaje}</p>
-          <button onClick={iniciar} className="mt-2 h-12 px-6 rounded-xl bg-red-600 font-bold">Reintentar</button>
+          {resultado.ok ? <CheckCircle2 className="size-40" /> : <XCircle className="size-40" />}
+          <p className="font-bebas text-6xl md:text-7xl tracking-wide uppercase leading-none">{resultado.titulo}</p>
+          <p className="text-2xl md:text-3xl max-w-2xl">{resultado.mensaje}</p>
         </div>
       )}
     </main>

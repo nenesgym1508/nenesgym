@@ -4,7 +4,7 @@ import "server-only"
  * Configuración del torniquete. Todo sale de variables de entorno del servidor
  * (Vercel → Settings → Environment Variables); nada de esto llega al navegador.
  *
- * - TORNIQUETE_QR_SECRET: secreto largo y aleatorio para firmar los QR.
+ * - TORNIQUETE_QR_SECRET: secreto largo y aleatorio para firmar el QR de la tablet.
  * - TORNIQUETE_KIOSK_CODE: código que se escribe UNA vez en la tablet para
  *   autorizarla como lector de la entrada.
  * - SHELLY_CLOUD_SERVER: "Dirección del servidor" de la app Shelly
@@ -27,8 +27,13 @@ export function torniqueteConfig() {
   }
 }
 
-/** Cuánto vive un QR. Corto: una foto o captura deja de servir enseguida. */
-export const QR_TTL_SECONDS = 45
+/**
+ * Cuánto vive el QR de la tablet. Corto: una foto deja de servir enseguida.
+ * La tablet pide uno nuevo cada QR_REFRESH_SECONDS, así que siempre queda
+ * margen para que el socio lo escanee y el celular lo mande.
+ */
+export const QR_TTL_SECONDS = 30
+export const QR_REFRESH_SECONDS = 10
 
 /**
  * Re-ingreso en el mismo turno (salió al carro y vuelve): se abre sin gastar
