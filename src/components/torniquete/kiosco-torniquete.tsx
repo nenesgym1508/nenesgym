@@ -244,8 +244,9 @@ export function KioscoTorniquete() {
         <section className="flex-1 min-h-0 flex flex-col items-center justify-center gap-4 rounded-3xl border-2 border-red-600/60 bg-zinc-900/60 px-6 py-5 shadow-[0_0_40px_rgba(220,38,38,0.15)]">
           <div className="text-center">
             <p className="font-bebas text-5xl md:text-6xl tracking-wide uppercase leading-none">Escanea para entrar</p>
+            <p className="font-bebas text-3xl md:text-4xl tracking-wide uppercase leading-none text-red-500 mt-1">o para registrarte</p>
             <p className="mt-1 text-base md:text-lg text-zinc-400">
-              Usa la cámara de tu celular o la app Nenes Gym → <b className="text-zinc-200">Entrada</b>
+              Con la cámara de tu celular o desde la app Nenes Gym → <b className="text-zinc-200">Entrada</b>
             </p>
           </div>
           {modoManual ? (
