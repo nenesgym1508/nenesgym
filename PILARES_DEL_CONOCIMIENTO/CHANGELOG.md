@@ -38,6 +38,13 @@ El dueño prefiere que **la tablet muestre el QR y el socio lo escanee** con su 
 - Admin: `/torniquete` con sesión de admin se activa sin código; «Abrir torniquete» también en el Inicio.
 - Huella: la Galaxy Tab A11 no sirve (sin lector y la web no identifica huellas de terceros). Haría falta un terminal tipo ZKTeco con API; queda como idea.
 
+### 🎚️ Modo de ingreso (migración 047)
+
+Por ahora el gimnasio sigue con el ingreso **manual**. `gyms.entry_mode` (`'manual'` | `'qr'`, por defecto `'manual'`), interruptor «Modo de ingreso» en **Admin → Ingresos** (`components/admin/modo-ingreso-switch.tsx`).
+- `manual`: el socio ve «Registrar ingreso» como siempre; el QR de la tablet y `POST /api/torniquete/ingreso` quedan desactivados.
+- `qr`: el socio ve «Escanear para entrar»; `clientCheckInAction` rechaza el botón de la app.
+- «Abrir torniquete» del admin funciona en los dos modos.
+
 ### ⏭️ Pendiente
 
 1. ~~Migraciones 045/046~~ y ~~variables en Vercel~~: hechas el 2026-12-14.

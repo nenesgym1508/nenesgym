@@ -1,5 +1,9 @@
 "use server"
 
+import { revalidatePath, updateTag } from "next/cache"
+import { GYM_ID } from "@/constants/plans"
+import { ROUTES } from "@/constants/routes"
+
 import { createAdminClient } from "@/lib/supabase/admin"
 import { requireAdmin } from "@/lib/auth/require-admin"
 import { authorizeKiosk, authorizeKioskAsAdmin } from "@/lib/torniquete/kiosk-auth"
@@ -45,5 +49,24 @@ export async function abrirTorniqueteAdminAction(): Promise<{ ok: true } | { err
     console.error("[torniquete] admin:", res.error)
     return { error: "El torniquete no respondió. Revisa que el Shelly tenga Wi-Fi." }
   }
+  return { ok: true }
+}
+
+/** Cambia cómo entran los socios: con el botón de la app o por el torniquete. */
+export async function cambiarModoIngresoAction(modo: "manual" | "qr"): Promise<{ ok: true } | { error: string }> {
+  const guard = await requireAdmin()
+  if ("error" in guard) return { error: guard.error ?? "Sin permisos" }
+  if (modo !== "manual" && modo !== "qr") return { error: "Modo no válido." }
+
+  const { error } = await createAdminClient().from("gyms").update({ entry_mode: modo }).eq("id", GYM_ID)
+  if (error) {
+    console.error("[torniquete] modo:", error)
+    return { error: "No se pudo cambiar el modo de ingreso." }
+  }
+  updateTag("gym")
+  revalidatePath(ROUTES.ADMIN_ASISTENCIAS)
+  revalidatePath(ROUTES.ADMIN_DASHBOARD)
+  revalidatePath(ROUTES.CLIENTE_DASHBOARD)
+  revalidatePath(ROUTES.CLIENTE_ASISTENCIA)
   return { ok: true }
 }

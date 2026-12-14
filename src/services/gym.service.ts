@@ -10,7 +10,7 @@ export function getGymSettings() {
       const supabase = createAdminClient()
       const { data } = await supabase
         .from("gyms")
-        .select("id, name, grace_days, currency, timezone, checkin_token, nequi_number, nequi_titular, daviplata_number, daviplata_titular")
+        .select("id, name, grace_days, currency, timezone, checkin_token, nequi_number, nequi_titular, daviplata_number, daviplata_titular, entry_mode")
         .eq("id", GYM_ID)
         .single()
       return data as (typeof data & {
@@ -23,6 +23,18 @@ export function getGymSettings() {
     ["gym-settings"],
     { revalidate: 3600, tags: ["gym"] }
   )()
+}
+
+export type EntryMode = "manual" | "qr"
+
+/**
+ * Cómo entran los socios (migración 047): 'manual' = botón «Registrar ingreso»
+ * de la app; 'qr' = torniquete. Sin caché: es lo que decide si se abre o no,
+ * y el admin espera ver el cambio de inmediato.
+ */
+export async function getEntryMode(): Promise<EntryMode> {
+  const { data } = await createAdminClient().from("gyms").select("entry_mode").eq("id", GYM_ID).maybeSingle()
+  return data?.entry_mode === "qr" ? "qr" : "manual"
 }
 
 export async function getAdminPlans() {

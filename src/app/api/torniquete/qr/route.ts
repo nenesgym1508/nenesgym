@@ -2,6 +2,7 @@ import { NextResponse } from "next/server"
 import { isKioskAuthorized } from "@/lib/torniquete/kiosk-auth"
 import { torniqueteConfig } from "@/lib/torniquete/config"
 import { createKioskToken } from "@/lib/torniquete/qr-token"
+import { getEntryMode } from "@/services/gym.service"
 
 export const dynamic = "force-dynamic"
 
@@ -12,6 +13,9 @@ export const dynamic = "force-dynamic"
 export async function GET(request: Request) {
   if (!(await isKioskAuthorized())) {
     return NextResponse.json({ error: "KIOSK" }, { status: 401, headers: { "Cache-Control": "no-store" } })
+  }
+  if ((await getEntryMode()) !== "qr") {
+    return NextResponse.json({ error: "MANUAL_MODE" }, { status: 409, headers: { "Cache-Control": "no-store" } })
   }
   const { qrSecret } = torniqueteConfig()
   if (!qrSecret) {

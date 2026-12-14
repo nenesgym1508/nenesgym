@@ -13,6 +13,7 @@ import { DashboardCalendar } from "@/components/cliente/dashboard-calendar"
 import { MembershipSummaryCard } from "@/components/cliente/membership-summary-card"
 import { TodayStatusCard } from "@/components/cliente/today-status-card"
 import { BotonEscanearEntrada } from "@/components/torniquete/boton-escanear-entrada"
+import { getEntryMode } from "@/services/gym.service"
 import { TodayRoutineCard } from "@/components/cliente/today-routine-card"
 import { QuickProgressCard } from "@/components/cliente/quick-progress-card"
 import { WorkoutStreakCard } from "@/components/cliente/workout-streak-card"
@@ -41,12 +42,13 @@ export default async function ClienteDashboardPage() {
   const currentYear = now.getFullYear()
   const currentMonth = now.getMonth() + 1
 
-  const [membership, attendance, payments, progress, activeRoutine] = await Promise.all([
+  const [membership, attendance, payments, progress, activeRoutine, modoIngreso] = await Promise.all([
     client ? getActiveMembership(client.id) : Promise.resolve(null),
     client ? getClientAttendance(client.id, 90) : Promise.resolve([]),
     client ? getClientPayments(client.id) : Promise.resolve([]),
     client ? getProgressSummary(client.id) : Promise.resolve(null),
     client ? getActiveRoutineForClient(client.id) : Promise.resolve(null),
+    getEntryMode(),
   ])
 
 
@@ -167,7 +169,7 @@ export default async function ClienteDashboardPage() {
 
             {/* 3+4. CTA + Estado del día — bloque unificado */}
             <div className="flex flex-col gap-1">
-              {!bothSessionsDone && <BotonEscanearEntrada />}
+              {modoIngreso === "qr" && !bothSessionsDone && <BotonEscanearEntrada />}
               {bothSessionsDone && (
                 <div className="flex items-center gap-3 rounded-2xl border border-green-700/40 bg-zinc-900 px-4 py-3.5">
                   <div className="flex size-10 items-center justify-center rounded-xl bg-green-500/15">
@@ -183,7 +185,7 @@ export default async function ClienteDashboardPage() {
                 sessionsToday={sessionsToday}
                 lastCheckInAt={lastCheckInAt}
                 paymentAlert={paymentAlert}
-                showRegisterCta={!bothSessionsDone}
+                showRegisterCta={!bothSessionsDone && modoIngreso === "manual"}
                 // Si ya entró hoy, el segundo turno no gasta día (migración 043).
                 hasActivePlan={
                   effectiveStatus === "active" ||

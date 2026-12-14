@@ -2,7 +2,8 @@ import { redirect } from "next/navigation"
 import Link from "next/link"
 import { Clock, QrCode } from "lucide-react"
 import { getAuthenticatedSession } from "@/lib/auth/session"
-import { getGymSettings } from "@/services/gym.service"
+import { getGymSettings, getEntryMode } from "@/services/gym.service"
+import { ModoIngresoSwitch } from "@/components/admin/modo-ingreso-switch"
 import { getTodayAttendance } from "@/services/attendance.service"
 import { getAllClients } from "@/services/clients.service"
 import { PageHeader } from "@/components/layout/page-header"
@@ -23,11 +24,12 @@ export default async function AdminAsistenciasPage() {
 
   if (session.profile?.role !== "admin") redirect(ROUTES.CLIENTE_DASHBOARD)
 
-  const [attendance, clients, gym, eventos] = await Promise.all([
+  const [attendance, clients, gym, eventos, modoIngreso] = await Promise.all([
     getTodayAttendance(GYM_ID),
     getAllClients(),
     getGymSettings(),
     getTodayTurnstileEvents(GYM_ID),
+    getEntryMode(),
   ])
 
   const clientOptions = clients.map((c) => {
@@ -58,6 +60,8 @@ export default async function AdminAsistenciasPage() {
             {attendance.length} <span className="text-lg font-normal text-zinc-400 lowercase">ingresos hoy</span>
           </p>
         </div>
+
+        <ModoIngresoSwitch modoInicial={modoIngreso} />
 
         {/* Acciones */}
         <div className="flex flex-wrap gap-2">

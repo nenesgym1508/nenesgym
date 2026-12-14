@@ -8,6 +8,7 @@ import { PageHeader } from "@/components/layout/page-header"
 import { Card } from "@/components/ui/card"
 import { ClientCheckInButton } from "@/components/asistencia/client-checkin-button"
 import { BotonEscanearEntrada } from "@/components/torniquete/boton-escanear-entrada"
+import { getEntryMode } from "@/services/gym.service"
 import {
   formatDate,
   formatDatetime,
@@ -23,9 +24,10 @@ export default async function ClienteAsistenciaPage() {
 
   const { client } = clientData
   
-  const [recent, membership] = await Promise.all([
+  const [recent, membership, modoIngreso] = await Promise.all([
     client ? getClientAttendance(client.id, 15) : Promise.resolve([]),
     client ? getActiveMembership(client.id) : Promise.resolve(null),
+    getEntryMode(),
   ])
 
   const today = todayInBogota()
@@ -93,13 +95,15 @@ export default async function ClienteAsistenciaPage() {
               </p>
             </Card>
 
-            <BotonEscanearEntrada />
-
-            <ClientCheckInButton
-              alreadyToday={alreadyToday}
-              sessionsToday={sessionsToday}
-              lastCheckedInAt={recent[0]?.checked_in_at}
-            />
+            {modoIngreso === "qr" ? (
+              <BotonEscanearEntrada />
+            ) : (
+              <ClientCheckInButton
+                alreadyToday={alreadyToday}
+                sessionsToday={sessionsToday}
+                lastCheckedInAt={recent[0]?.checked_in_at}
+              />
+            )}
           </>
         )}
 

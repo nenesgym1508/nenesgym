@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache"
 import { createClient } from "@/lib/supabase/server"
 import { ROUTES } from "@/constants/routes"
+import { getEntryMode } from "@/services/gym.service"
 
 interface CheckInResponse {
   ok: boolean
@@ -21,6 +22,11 @@ export async function clientCheckInAction(): Promise<{ error?: string; success?:
     const { data: { user } } = await supabase.auth.getUser()
     if (!user) {
       return { error: "No autenticado. Por favor inicia sesión de nuevo." }
+    }
+
+    // Con el torniquete activo, el ingreso solo se registra al pasar por él.
+    if ((await getEntryMode()) === "qr") {
+      return { error: "El ingreso ahora es por el torniquete: escanea el código de la tablet de la entrada." }
     }
 
     const { data, error } = await supabase.rpc("process_client_check_in")

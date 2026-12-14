@@ -42,6 +42,7 @@ function textoEvento(e: Evento) {
 export function KioscoTorniquete() {
   const [svg, setSvg] = useState<string | null>(null)
   const [sinConexion, setSinConexion] = useState(false)
+  const [modoManual, setModoManual] = useState(false)
   const [hora, setHora] = useState("")
   const [resultado, setResultado] = useState<{ ok: boolean; titulo: string; mensaje: string } | null>(null)
   // El reloj de la tablet puede no coincidir con el del servidor: el servidor
@@ -74,7 +75,13 @@ export function KioscoTorniquete() {
         window.location.reload()
         return
       }
+      if (res.status === 409) {
+        setModoManual(true)
+        setSinConexion(false)
+        return
+      }
       if (!res.ok) throw new Error(String(res.status))
+      setModoManual(false)
       const { url } = (await res.json()) as { url: string }
       setSvg(await QRCode.toString(url, { type: "svg", errorCorrectionLevel: "M", margin: 2 }))
       setSinConexion(false)
@@ -177,6 +184,13 @@ export function KioscoTorniquete() {
         <p className="font-bebas text-5xl md:text-6xl tracking-wide uppercase text-center leading-none">
           Escanea para entrar
         </p>
+        {modoManual ? (
+          <div className="w-full max-w-[min(70vw,58vh)] aspect-square rounded-3xl border-2 border-dashed border-zinc-700 flex items-center justify-center p-8 text-center">
+            <p className="text-xl text-zinc-400">
+              El ingreso con QR está desactivado. Actívalo en el panel del admin → Ingresos → Modo de ingreso.
+            </p>
+          </div>
+        ) : (
         <div className="w-full max-w-[min(70vw,58vh)] aspect-square rounded-3xl bg-white p-4 shadow-2xl">
           {svg ? (
             <div className="size-full [&>svg]:size-full" dangerouslySetInnerHTML={{ __html: svg }} />
@@ -184,6 +198,7 @@ export function KioscoTorniquete() {
             <div className="size-full animate-pulse rounded-2xl bg-zinc-200" />
           )}
         </div>
+        )}
         <p className="text-lg md:text-xl text-zinc-300 text-center">
           Abre la app Nenes Gym → <b>Entrada</b> → <b>Escanear</b>
           <span className="block text-sm text-zinc-500 mt-1">o apunta la cámara de tu celular al código</span>

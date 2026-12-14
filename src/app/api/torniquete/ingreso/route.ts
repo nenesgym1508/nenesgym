@@ -3,6 +3,7 @@ import { createClient } from "@/lib/supabase/server"
 import { torniqueteConfig } from "@/lib/torniquete/config"
 import { extraerToken, verifyKioskToken } from "@/lib/torniquete/qr-token"
 import { procesarIngreso, type IngresoRespuesta } from "@/lib/torniquete/ingreso"
+import { getEntryMode } from "@/services/gym.service"
 
 export const dynamic = "force-dynamic"
 
@@ -19,6 +20,10 @@ export async function POST(request: Request) {
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) {
     return responder({ ok: false, codigo: "UNAUTHENTICATED", titulo: "Inicia sesión", mensaje: "Entra a la app Nenes Gym y vuelve a escanear." }, 401)
+  }
+
+  if ((await getEntryMode()) !== "qr") {
+    return responder({ ok: false, codigo: "MANUAL_MODE", titulo: "Ingreso por QR desactivado", mensaje: "Por ahora registra tu ingreso con el botón de la app." })
   }
 
   const { qrSecret } = torniqueteConfig()

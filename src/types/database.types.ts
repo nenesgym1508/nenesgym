@@ -986,6 +986,7 @@ export type Database = {
         Row: {
           checkin_token: string
           created_at: string
+          entry_mode: string
           currency: string
           daviplata_number: string | null
           daviplata_titular: string | null
@@ -1002,6 +1003,7 @@ export type Database = {
         Insert: {
           checkin_token?: string
           created_at?: string
+          entry_mode?: string
           currency?: string
           daviplata_number?: string | null
           daviplata_titular?: string | null
@@ -1018,6 +1020,7 @@ export type Database = {
         Update: {
           checkin_token?: string
           created_at?: string
+          entry_mode?: string
           currency?: string
           daviplata_number?: string | null
           daviplata_titular?: string | null
