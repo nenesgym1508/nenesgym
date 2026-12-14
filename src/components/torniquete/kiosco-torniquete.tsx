@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react"
 import QRCode from "qrcode"
-import { CheckCircle2, XCircle, Maximize, WifiOff, KeyRound, Delete, X, Loader2 } from "lucide-react"
+import { CheckCircle2, XCircle, Maximize, WifiOff, KeyRound, Delete, X, Loader2, Clock, CreditCard } from "lucide-react"
 
 /**
  * Pantalla de la tablet de la entrada: muestra un QR que cambia cada pocos
@@ -240,60 +240,100 @@ export function KioscoTorniquete() {
       </header>
 
       <div className="flex-1 min-h-0 flex p-5">
-        {/* Entrada: QR + PIN */}
-        <section className="flex-1 min-h-0 flex flex-col items-center justify-center gap-4 rounded-3xl border-2 border-red-600/60 bg-zinc-900/60 px-6 py-5 shadow-[0_0_40px_rgba(220,38,38,0.15)]">
-          <div className="text-center">
+        {/* Entrada: QR a un lado, instrucciones y PIN al otro (en vertical, apilado) */}
+        <section className="flex-1 min-h-0 flex flex-col landscape:flex-row items-center justify-center gap-6 landscape:gap-12 rounded-3xl border-2 border-red-600/60 bg-zinc-900/60 px-6 py-6 landscape:px-12 shadow-[0_0_40px_rgba(220,38,38,0.15)]">
+          {/* Título (solo vertical: en horizontal va en la columna derecha) */}
+          <div className="text-center landscape:hidden">
             <p className="font-bebas text-5xl md:text-6xl tracking-wide uppercase leading-none">Escanea para entrar</p>
             <p className="font-bebas text-3xl md:text-4xl tracking-wide uppercase leading-none text-red-500 mt-1">o para registrarte</p>
-            <p className="mt-1 text-base md:text-lg text-zinc-400">
-              Con la cámara de tu celular o desde la app Nenes Gym → <b className="text-zinc-200">Entrada</b>
-            </p>
           </div>
-          {modoManual ? (
-            <div className="w-full max-w-[min(80vw,52vh)] landscape:max-w-[min(50vw,56vh)] aspect-square rounded-3xl border-2 border-dashed border-zinc-700 flex items-center justify-center p-8 text-center">
-              <p className="text-xl text-zinc-400">
-                El ingreso con QR está desactivado. Actívalo en el panel del admin → Ingresos → Modo de ingreso.
+
+          {/* QR */}
+          <div className="shrink-0 w-full max-w-[min(78vw,46vh)] landscape:w-[min(42vw,70vh)] landscape:max-w-none aspect-square">
+            {modoManual ? (
+              <div className="size-full rounded-3xl border-2 border-dashed border-zinc-700 flex items-center justify-center p-8 text-center">
+                <p className="text-xl text-zinc-400">
+                  El ingreso con QR está desactivado. Actívalo en el panel del admin → Ingresos → Modo de ingreso.
+                </p>
+              </div>
+            ) : (
+              <div className="size-full rounded-3xl bg-white p-4 shadow-2xl">
+                {svg ? (
+                  <div className="size-full [&>svg]:size-full" dangerouslySetInnerHTML={{ __html: svg }} />
+                ) : (
+                  <div className="size-full animate-pulse rounded-2xl bg-zinc-200" />
+                )}
+              </div>
+            )}
+          </div>
+
+          {/* Columna de información */}
+          <div className="w-full max-w-xl flex flex-col gap-5 landscape:gap-6">
+            <div className="hidden landscape:block">
+              <p className="font-bebas text-6xl tracking-wide uppercase leading-none">Escanea para entrar</p>
+              <p className="font-bebas text-4xl tracking-wide uppercase leading-none text-red-500 mt-1">o para registrarte</p>
+            </div>
+
+            <ol className="flex flex-col gap-3">
+              {[
+                ["Abre la cámara de tu celular", "o la app Nenes Gym → Entrada"],
+                ["Apunta a este código", "y toca el enlace que aparece"],
+                ["¡Listo!", "Se registra tu ingreso y se abre el torniquete"],
+              ].map(([titulo, detalle], i) => (
+                <li key={titulo} className="flex items-center gap-4">
+                  <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-red-600 font-bebas text-2xl">
+                    {i + 1}
+                  </span>
+                  <span className="text-lg leading-tight">
+                    <b className="block text-white">{titulo}</b>
+                    <span className="text-zinc-400">{detalle}</span>
+                  </span>
+                </li>
+              ))}
+            </ol>
+
+            {!modoManual && (
+              <div className="flex flex-col items-start gap-2 border-t border-white/10 pt-5 portrait:items-center">
+                <button
+                  onClick={(e) => {
+                    e.stopPropagation()
+                    activarSonidoYPantalla()
+                    setPin("")
+                    setOlvidoPin(false)
+                    setPinAbierto(true)
+                    tocarTeclado()
+                  }}
+                  className="flex w-full items-center justify-center gap-3 rounded-2xl bg-red-600 hover:bg-red-700 px-8 py-4 text-xl font-bold shadow-lg shadow-red-600/30"
+                >
+                  <KeyRound className="size-6" /> ¿Sin celular? Entra con tu PIN
+                </button>
+                <button
+                  onClick={(e) => {
+                    e.stopPropagation()
+                    activarSonidoYPantalla()
+                    setPin("")
+                    setOlvidoPin(true)
+                    setPinAbierto(true)
+                    tocarTeclado()
+                  }}
+                  className="self-center text-base font-semibold text-zinc-400 underline underline-offset-4 hover:text-white"
+                >
+                  ¿Olvidaste tu PIN?
+                </button>
+              </div>
+            )}
+
+            <div className="flex flex-col gap-2 rounded-2xl bg-white/5 px-5 py-4 text-base text-zinc-300">
+              <p className="flex items-start gap-3">
+                <Clock className="size-5 shrink-0 text-red-500 mt-0.5" />
+                <span>Puedes entrar <b className="text-white">2 veces al día</b>: una en la mañana y otra en la tarde. Solo la primera descuenta un día de tu plan.</span>
+              </p>
+              <p className="flex items-start gap-3">
+                <CreditCard className="size-5 shrink-0 text-red-500 mt-0.5" />
+                <span>¿Sin plan activo? Actívalo desde la app o <b className="text-white">habla con el encargado</b>.</span>
               </p>
             </div>
-          ) : (
-            <div className="w-full max-w-[min(80vw,52vh)] landscape:max-w-[min(50vw,56vh)] aspect-square rounded-3xl bg-white p-4 shadow-2xl">
-              {svg ? (
-                <div className="size-full [&>svg]:size-full" dangerouslySetInnerHTML={{ __html: svg }} />
-              ) : (
-                <div className="size-full animate-pulse rounded-2xl bg-zinc-200" />
-              )}
-            </div>
-          )}
-          {!modoManual && (
-            <button
-              onClick={(e) => {
-                e.stopPropagation()
-                activarSonidoYPantalla()
-                setPin("")
-                setOlvidoPin(false)
-                setPinAbierto(true)
-                tocarTeclado()
-              }}
-              className="flex items-center gap-3 rounded-2xl bg-red-600 hover:bg-red-700 px-8 py-4 text-xl font-bold shadow-lg shadow-red-600/30"
-            >
-              <KeyRound className="size-6" /> ¿Sin celular? Entra con tu PIN
-            </button>
-          )}
-          {!modoManual && (
-            <button
-              onClick={(e) => {
-                e.stopPropagation()
-                activarSonidoYPantalla()
-                setPin("")
-                setOlvidoPin(true)
-                setPinAbierto(true)
-                tocarTeclado()
-              }}
-              className="text-lg font-semibold text-zinc-400 underline underline-offset-4 hover:text-white"
-            >
-              ¿Olvidaste tu PIN?
-            </button>
-          )}
+          </div>
         </section>
 
       </div>
