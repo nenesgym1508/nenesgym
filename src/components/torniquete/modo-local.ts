@@ -103,9 +103,10 @@ export async function sincronizar(): Promise<number> {
  * con "contenido mixto" activado. La respuesta no se puede leer (no-cors):
  * que la petición llegue es suficiente.
  */
-export async function abrirPorRedLocal(ip: string | null | undefined): Promise<boolean> {
+export async function abrirPorRedLocal(ip: string | null | undefined, segundos = 3): Promise<boolean> {
   if (!ip) return false
-  const url = `http://${ip}/rpc/Switch.Set?id=0&on=true&toggle_after=1`
+  const s = Math.min(15, Math.max(1, Math.round(segundos)))
+  const url = `http://${ip}/rpc/Switch.Set?id=0&on=true&toggle_after=${s}`
   for (const espacio of ["local", "private", null]) {
     try {
       const init: RequestInit & { targetAddressSpace?: string } = {
@@ -149,7 +150,7 @@ export async function ingresoLocalConPin(pin: string): Promise<ResultadoLocal> {
     return { ok: d.ok, titulo: d.titulo, mensaje: d.mensaje }
   }
 
-  if (!(await abrirPorRedLocal(copia.shellyIp))) {
+  if (!(await abrirPorRedLocal(copia.shellyIp, copia.apertura))) {
     if (d.entrada) {
       agregarPendiente({ ...d.entrada, codigo: "DEVICE_ERROR", abrio: false, registra: false, descuenta: false })
     }
@@ -169,7 +170,7 @@ export async function esCodigoEncargado(codigo: string): Promise<boolean | null>
 /** El encargado abre por la red del local. Queda registrado para sincronizar. */
 export async function encargadoAbrePorRedLocal(): Promise<boolean> {
   const copia = leerCopia()
-  const ok = await abrirPorRedLocal(copia?.shellyIp)
+  const ok = await abrirPorRedLocal(copia?.shellyIp, copia?.apertura)
   if (ok) agregarPendiente({ id: nuevoId(), clientId: null, at: new Date().toISOString(), codigo: "ENCARGADO", abrio: true })
   return ok
 }

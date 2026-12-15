@@ -32,7 +32,7 @@ export async function GET() {
   if (!kioskCode) return NextResponse.json({ error: "CONFIG" }, { status: 503, headers: sinCache })
 
   const admin = createAdminClient()
-  const { data: gym } = await admin.from("gyms").select("timezone, horario, shelly_local_ip").eq("id", GYM_ID).single()
+  const { data: gym } = await admin.from("gyms").select("timezone, horario, shelly_local_ip, apertura_segundos").eq("id", GYM_ID).single()
   const tz = gym?.timezone || "America/Bogota"
   const { fecha: hoy } = fechaYSesion(new Date(), tz)
   const hace60 = new Date(Date.now() - 60 * 86_400_000).toISOString().slice(0, 10)
@@ -96,6 +96,7 @@ export async function GET() {
     encargado: sha256(`${sal}:encargado:${kioskCode}`),
     shellyIp: gym?.shelly_local_ip ?? ipNube,
     horario: gym?.horario ?? null,
+    apertura: gym?.apertura_segundos ?? 3,
     miembros,
   }
   return NextResponse.json(copia, { headers: sinCache })

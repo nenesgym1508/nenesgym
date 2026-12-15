@@ -24,6 +24,7 @@
 - **Admin → Más → "Torniquete de la entrada"**: interruptor Manual/QR y botón "Abrir pantalla de la tablet" (antes solo en Ingresos hoy).
 - **Código de la tablet editable (051)**: tabla `gym_kiosk` (RLS sin políticas, solo servidor). El admin lo ve (ojo) y lo cambia en Más → Torniquete. Si no hay fila, se usa `TORNIQUETE_KIOSK_CODE` de Vercel. Cambiarlo desactiva las tablets hasta escribir el nuevo.
 - **Clientes**: cada pestaña muestra cuántos hay (Todos / Activos / Sin membresía), con la misma RPC del listado (`countAdminClientsByStatus`).
+- **Tiempo de apertura (052)**: `gyms.apertura_segundos` (1–15, 3 por defecto) en Admin → Más → Datos del gimnasio. Con el pulso fijo de 1 s el brazo se trababa antes de pasar. Lo usan la nube (`toggle_after`/`timer`) y la tablet sin internet. Shelly con IP fija 192.168.1.200.
 - No hace falta APK: la pantalla se abre en Chrome (nenesgym.com/torniquete) y se puede "Agregar a la pantalla de inicio".
 
 ### ⚠️ Pendiente en el gym

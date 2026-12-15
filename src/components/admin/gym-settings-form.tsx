@@ -12,6 +12,7 @@ interface GymSettingsFormProps {
   initialGraceDays: number
   initialHorario?: string | null
   initialShellyIp?: string | null
+  initialApertura?: number | null
 }
 
 export function GymSettingsForm({
@@ -19,11 +20,13 @@ export function GymSettingsForm({
   initialGraceDays,
   initialHorario,
   initialShellyIp,
+  initialApertura,
 }: GymSettingsFormProps) {
   const [name, setName] = useState(initialName)
   const [graceDays, setGraceDays] = useState(String(initialGraceDays))
   const [horario, setHorario] = useState(initialHorario ?? "")
   const [shellyIp, setShellyIp] = useState(initialShellyIp ?? "")
+  const [apertura, setApertura] = useState(String(initialApertura ?? 3))
   const [loading, setLoading] = useState(false)
   const [msg, setMsg] = useState<{ type: "ok" | "err"; text: string } | null>(null)
 
@@ -36,6 +39,7 @@ export function GymSettingsForm({
       graceDays: Number(graceDays),
       horario,
       shellyLocalIp: shellyIp,
+      aperturaSegundos: Number(apertura),
     })
     setLoading(false)
     if (result?.error) setMsg({ type: "err", text: result.error })
@@ -87,6 +91,20 @@ export function GymSettingsForm({
               Una línea por franja. Se muestra en la tablet de la entrada.
             </p>
           </div>
+
+          <Input
+            id="apertura_segundos"
+            type="number"
+            min={1}
+            max={15}
+            value={apertura}
+            onChange={(e) => setApertura(e.target.value)}
+            label="Tiempo de apertura del torniquete (segundos)"
+            placeholder="3"
+          />
+          <p className="text-xs text-zinc-600">
+            Cuánto tiempo queda libre el brazo para pasar. Si se vuelve a trabar antes de pasar, súbelo.
+          </p>
 
           <Input
             id="shelly_ip"

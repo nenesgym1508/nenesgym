@@ -987,6 +987,7 @@ export type Database = {
       }
       gyms: {
         Row: {
+          apertura_segundos: number
           checkin_token: string
           created_at: string
           entry_mode: string
@@ -1006,6 +1007,7 @@ export type Database = {
           updated_at: string
         }
         Insert: {
+          apertura_segundos?: number
           checkin_token?: string
           created_at?: string
           entry_mode?: string
@@ -1025,6 +1027,7 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          apertura_segundos?: number
           checkin_token?: string
           created_at?: string
           entry_mode?: string

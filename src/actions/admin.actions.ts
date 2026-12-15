@@ -42,6 +42,7 @@ export async function updateGymSettingsAction(input: {
   davaplataTitular?: string
   horario?: string
   shellyLocalIp?: string
+  aperturaSegundos?: number
 }) {
   const ctx = await requireAdmin()
   if ("error" in ctx) return { error: ctx.error }
@@ -68,6 +69,11 @@ export async function updateGymSettingsAction(input: {
     const ip = input.shellyLocalIp.trim()
     if (ip && !esIpLocal(ip)) return { error: "La IP del Shelly no es válida (ej.: 192.168.1.50)." }
     updatePayload.shelly_local_ip = ip || null
+  }
+  if (input.aperturaSegundos !== undefined) {
+    const seg = Math.round(Number(input.aperturaSegundos))
+    if (!Number.isFinite(seg) || seg < 1 || seg > 15) return { error: "El tiempo de apertura debe estar entre 1 y 15 segundos." }
+    updatePayload.apertura_segundos = seg
   }
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any

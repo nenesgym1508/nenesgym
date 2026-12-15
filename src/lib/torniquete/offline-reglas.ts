@@ -35,6 +35,8 @@ export type CopiaOffline = {
   /** sha256(sal + ":encargado:" + código de la tablet). */
   encargado: string
   shellyIp: string | null
+  /** Segundos que queda libre el torniquete. */
+  apertura?: number
   horario: string | null
   miembros: MiembroOffline[]
 }

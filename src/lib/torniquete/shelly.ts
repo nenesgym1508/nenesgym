@@ -1,11 +1,20 @@
 import "server-only"
 import { torniqueteConfig } from "./config"
+import { createAdminClient } from "@/lib/supabase/admin"
+import { GYM_ID } from "@/constants/plans"
+
+/** Segundos que queda libre el torniquete (Admin → Más). 3 si no se puede leer. */
+export async function segundosDeApertura(): Promise<number> {
+  const { data } = await createAdminClient().from("gyms").select("apertura_segundos").eq("id", GYM_ID).maybeSingle()
+  const s = Number(data?.apertura_segundos)
+  return Number.isFinite(s) && s >= 1 && s <= 15 ? s : 3
+}
 
 /**
  * Le pide a la nube de Shelly que encienda el relé del torniquete.
  *
  * El Shelly tiene "Apagado automático" en 1 s (configurado en su app), y además
- * se manda `toggle_after: 1`: si alguien quitara el apagado automático, el relé
+ * se manda `toggle_after` con los segundos del admin: el relé se suelta solo y
  * igual se suelta solo y el torniquete no se queda abierto.
  *
  * Se usa la API v2 de Cloud Control; si responde con error se intenta la
@@ -17,12 +26,14 @@ export async function abrirTorniquete(): Promise<{ ok: true } | { ok: false; err
     return { ok: false, error: "Falta configurar el Shelly (SHELLY_CLOUD_SERVER, SHELLY_AUTH_KEY, SHELLY_DEVICE_ID)." }
   }
 
+  const segundos = await segundosDeApertura()
+
   const v2 = await intentar(
     `${shellyServer}/v2/devices/api/set/switch?auth_key=${encodeURIComponent(shellyAuthKey)}`,
     {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ id: shellyDeviceId, channel: 0, on: true, toggle_after: 1 }),
+      body: JSON.stringify({ id: shellyDeviceId, channel: 0, on: true, toggle_after: segundos }),
     }
   )
   if (v2.ok) return { ok: true }
@@ -32,7 +43,7 @@ export async function abrirTorniquete(): Promise<{ ok: true } | { ok: false; err
     auth_key: shellyAuthKey,
     channel: "0",
     turn: "on",
-    timer: "1",
+    timer: String(segundos),
   })
   const v1 = await intentar(`${shellyServer}/device/relay/control`, {
     method: "POST",
